@@ -16,4 +16,8 @@ git submodule update --init upstream/EcologicalNetworksDynamics.jl
 git -C upstream/EcologicalNetworksDynamics.jl rev-parse HEAD
 ```
 
+The [reference generators](../dev/reference/README.md) allow untracked Finder `.DS_Store` files anywhere in the checkout. A staged file, a tracked change or any other untracked file reported by Git stops generation. The same rule applies in a fresh clone.
+
+The submodule has its own Git ignore rules. To also hide Finder files in ordinary Git status for a local clone, add `.DS_Store` and `!.DS_Store/` on separate lines to the file named by `git -C upstream/EcologicalNetworksDynamics.jl rev-parse --path-format=absolute --git-path info/exclude`. The second rule keeps the contents of a directory with that name visible.
+
 When advancing the pin, include the upstream comparison, update these identifiers and review affected [porting map entries](../dev/porting/porting-map.tsv) and fixtures in the same change.

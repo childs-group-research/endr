@@ -1,6 +1,7 @@
 # Run from an isolated Julia environment with the pinned upstream checkout developed.
 using EcologicalNetworksDynamics
 using Pkg
+Base.include(@__MODULE__, joinpath(@__DIR__, "check-reference-worktree.jl"))
 
 const REPOSITORY = normpath(joinpath(@__DIR__, "..", ".."))
 const UPSTREAM = joinpath(REPOSITORY, "upstream", "EcologicalNetworksDynamics.jl")
@@ -11,7 +12,7 @@ function check_source()
     @assert isfile(expected_source) "Initialise the upstream submodule first."
     @assert realpath(pathof(EcologicalNetworksDynamics)) == realpath(expected_source)
     @assert readchomp(`git -C $UPSTREAM rev-parse HEAD`) == REFERENCE_COMMIT
-    @assert isempty(readchomp(`git -C $UPSTREAM status --porcelain`)) "Use a clean upstream checkout."
+    check_reference_worktree(UPSTREAM)
     @assert pkgversion(EcologicalNetworksDynamics) == v"0.3.2"
 end
 
