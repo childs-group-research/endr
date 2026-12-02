@@ -2,12 +2,12 @@
 % Please edit documentation in R/build-model.R
 \name{build_model}
 \alias{build_model}
-\title{Build a manual ecological model}
+\title{Build an ecological model}
 \usage{
 build_model(spec, seed = NULL)
 }
 \arguments{
-\item{spec}{A manual specification from \code{\link[=model_spec]{model_spec()}}.}
+\item{spec}{A specification from \code{\link[=model_spec]{model_spec()}} or \code{\link[=default_model]{default_model()}}.}
 
 \item{seed}{An optional integer seed. Building a named web is deterministic
 and leaves the R random-number stream unchanged.}

@@ -1,11 +1,11 @@
-#' Build a manual ecological model
+#' Build an ecological model
 #'
 #' Build the species index and trophic adjacency from the whole specification.
 #' An explicit [species()] declaration fixes the order on both matrix axes.
 #' Otherwise [food_web()] supplies the species in first-encounter order.
 #' A specification may also be empty or contain only species.
 #'
-#' @param spec A manual specification from [model_spec()].
+#' @param spec A specification from [model_spec()] or [default_model()].
 #' @param seed An optional integer seed. Building a named web is deterministic
 #'   and leaves the R random-number stream unchanged.
 #' @return An `end_model`. Inspect the ordered labels with `model$species$names`
@@ -41,7 +41,20 @@ build_model <- function(spec, seed = NULL) {
   if (!is.null(labels)) {
     properties$species <- structure(list(names = labels), class = "end_property_group")
   }
-  structure(list(recipe = spec, providers = paths, properties = properties),
+  parameters <- list()
+  if (spec$policy == "default") {
+    if (is.null(web)) {
+      end_abort("A default model needs a food web.", "end_missing_component",
+                missing = "food_web", property = "default_model")
+    }
+    parameters <- bare_web_defaults(adjacency)
+    properties$trophic$levels <- parameters$trophic_levels
+    parameters$trophic_levels <- NULL
+    properties <- ecology_properties(properties, parameters)
+    paths <- c(paths, bare_default_paths())
+  }
+  structure(list(recipe = spec, providers = paths, properties = properties,
+                 parameters = parameters),
             class = "end_model")
 }
 
@@ -85,13 +98,13 @@ has_component <- function(x, id) {
       !is.null(dim(id)) || is.na(id) || !nzchar(id)) {
     end_abort("Supply one component ID as a nonempty string.")
   }
-  if (!id %in% c("species", simulation_requirements)) {
+  if (!id %in% c("species", simulation_requirements, names(bare_default_paths()))) {
     end_abort(sprintf("Unknown component ID '%s'.", id), id = id)
   }
   if (missing(x)) end_abort("Supply a specification, component recipe, bundle or model.")
-  if (inherits(x, "end_model")) return(id %in% names(x[["providers"]]))
+  if (inherits(x, "end_model")) return(id %in% component_families(names(x[["providers"]])))
   roots <- if (inherits(x, "end_spec")) x$roots else component_roots(x)
-  id %in% vapply(roots, `[[`, character(1), "id")
+  id %in% component_families(vapply(roots, `[[`, character(1), "id"))
 }
 
 simulation_requirements <- c("food_web", "producer_growth", "functional_response",
@@ -116,7 +129,7 @@ check_model <- function(model, for_simulation = TRUE) {
   }
   # build_model() validates the structure before publishing the model.
   if (for_simulation) {
-    present <- names(model[["providers"]])
+    present <- component_families(names(model[["providers"]]))
     if ("food_web" %in% present && !length(model$species$names)) {
       end_abort("Simulation requires a food web with at least one species.", id = "food_web")
     }
