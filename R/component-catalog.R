@@ -40,6 +40,16 @@ component_catalog <- function(id = NULL) {
   add("metabolic_class", c("vector", "map"), "food_web", can_imply = "species")
   add("metabolic_class", c("all_invertebrates", "all_ectotherms"), "food_web")
   add("hill_exponent", "scalar")
+  add("nutrient_nodes", c("count", "names"))
+  add("nutrient_nodes", "per_producer", "food_web")
+  for (id_n in nutrient_vector_ids) {
+    add(id_n, "scalar", "nutrient_nodes")
+    add(id_n, c("vector", "map"), "nutrient_nodes", can_imply = "nutrient_nodes")
+  }
+  for (id_n in nutrient_matrix_ids) {
+    add(id_n, "scalar", c("food_web", "nutrient_nodes"))
+    add(id_n, c("matrix", "edges"), c("food_web", "nutrient_nodes"), can_imply = "nutrient_nodes")
+  }
 
   for (rate in c("growth_rate", "metabolism", "mortality", "carrying_capacity", consumer_rate_ids)) {
     all_species <- rate %in% c("metabolism", "mortality")

@@ -88,6 +88,8 @@ property_providers <- local({
                       c("producers_competition", "consumers_preferences")))
   c(stats::setNames(direct, direct), species = "species", trophic = "food_web",
     children("species", c("names", "number", "index"), "species"),
+    nutrients = "nutrient_nodes", children("nutrients", c("names", "number", "index"), "nutrient_nodes"),
+    stats::setNames(nutrient_data_ids, sub("^nutrient_", "nutrients.", nutrient_data_ids)),
     children("trophic", c("matrix", "n_links", "levels", "herbivory_matrix",
                           "carnivory_matrix"), "food_web"),
     stats::setNames(rep("food_web", length(role_groups)), role_groups),

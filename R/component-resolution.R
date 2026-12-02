@@ -1,8 +1,25 @@
 # Keep variants distinct even when their realized values happen to agree.
-recipe_key <- function(bp, labels) {
+recipe_key <- function(bp, labels, nutrient_axes = NULL) {
   value <- bp$value
   if (bp$variant == "composite") {
-    value <- lapply(value, function(child) if (!is.null(child)) recipe_key(child, labels))
+    value <- lapply(value, function(child) if (!is.null(child)) recipe_key(child, labels, nutrient_axes))
+    if (bp$id == "nutrient_intake") value$fallback_nodes <- bp$fallback_nodes
+  } else if (bp$id %in% nutrient_matrix_ids && bp$variant == "matrix") {
+    # Producer rows and nutrient columns belong to different index spaces.
+    if (is.null(dimnames(value))) dimnames(value) <- list(NULL, NULL)
+    for (axis in 1:2) {
+      keys <- dimnames(value)[[axis]]
+      target <- nutrient_axes[[axis]]
+      if (!is.null(keys)) {
+        keys <- if (setequal(keys, target)) target else sort(keys, method = "radix")
+        value <- if (axis == 1L) value[keys, , drop = FALSE] else value[, keys, drop = FALSE]
+      } else if (length(target) == dim(value)[axis]) {
+        dimnames(value)[axis] <- list(target)
+      }
+    }
+  } else if (bp$id %in% nutrient_matrix_ids && bp$variant == "edges") {
+    rows <- order(value$producer, value$nutrient, method = "radix")
+    value <- lapply(value, `[`, rows)
   } else if (bp$variant == "matrix") {
     rows <- rownames(value)
     if (!is.null(rows)) {
@@ -24,7 +41,7 @@ recipe_key <- function(bp, labels) {
   list(id = bp$id, variant = bp$variant, value = value)
 }
 
-validate_declarations <- function(entries, labels) {
+validate_declarations <- function(entries, labels, nutrient_axes = NULL) {
   ids <- vapply(entries, function(entry) entry$blueprint$id, character(1))
   laws <- intersect(ids, names(law_families))
   families <- component_slots(laws)
@@ -39,9 +56,9 @@ validate_declarations <- function(entries, labels) {
   for (id in unique(ids[duplicated(ids)])) {
     group <- entries[ids == id]
     first <- group[[1L]]
-    expected <- recipe_key(first$blueprint, labels)
+    expected <- recipe_key(first$blueprint, labels, nutrient_axes)
     for (other in group[-1L]) {
-      if (!identical(expected, recipe_key(other$blueprint, labels))) {
+      if (!identical(expected, recipe_key(other$blueprint, labels, nutrient_axes))) {
         pair <- c(first$path, other$path)
         end_abort(sprintf("Conflicting %s declarations at %s and %s.", id, pair[1L], pair[2L]),
                   "end_component_conflict", id = rep(id, 2L), path = pair)

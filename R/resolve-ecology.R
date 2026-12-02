@@ -1,4 +1,5 @@
 component_children <- list(logistic_growth = ordinary_growth_children,
+                           nutrient_intake = c("nutrient_nodes", "growth_rate", nutrient_data_ids),
                            bioenergetic_response = ordinary_feeding_children,
                            classic_response = c("body_mass", "efficiency", "hill_exponent",
                                                 "consumers_preferences", "intraspecific_interference",
@@ -23,8 +24,9 @@ collect_recipes <- function(roots) {
     paths[[id]] <<- c(paths[[id]], path)
     origins[[id]] <<- c(origins[[id]], origin)
     if (bp$variant == "composite") {
-      for (child in Filter(Negate(is.null), bp$value)) {
-        add(child, paste(path, child$id, sep = "."), "embedded")
+      for (field in names(bp$value)) {
+        child <- bp$value[[field]]
+        if (!is.null(child)) add(child, paste(path, field, sep = "."), "embedded")
       }
     }
   }
@@ -42,14 +44,17 @@ resolve_ecology <- function(spec, properties, records) {
     origins[[bp$id]] <<- origin
   }
   if (spec$policy == "default") {
-    parents <- list(logistic_growth(), bioenergetic_response())
+    nutrient_signal <- any(c("nutrient_nodes", nutrient_data_ids) %in% names(recipes))
+    growth <- if (nutrient_signal) nutrient_intake() else logistic_growth()
+    parents <- list(growth, bioenergetic_response())
     for (parent in parents) {
       if (component_slots(parent$id) %in% component_slots(names(recipes))) next
       parent_path <- paste0("default.", parent$id)
       install(parent, parent_path, "default")
-      for (child in parent$value) {
+      for (field in names(parent$value)) {
+        child <- parent$value[[field]]
         if (!is.null(child) && !child$id %in% names(recipes)) {
-          install(child, paste(parent_path, child$id, sep = "."), "default")
+          install(child, paste(parent_path, field, sep = "."), "default")
         }
       }
     }
@@ -58,7 +63,19 @@ resolve_ecology <- function(spec, properties, records) {
   }
   adjacency <- properties$trophic$matrix
   labels <- properties$species$names
-  data_ids <- setdiff(names(recipes), c("species", "food_web", names(component_children)))
+  records$recipes <- recipes
+  records$paths <- paths
+  records$origins <- origins
+  nutrients <- resolve_nutrient_nodes(records, properties)
+  records <- nutrients$records
+  properties <- nutrients$properties
+  recipes <- records$recipes
+  paths <- records$paths
+  origins <- records$origins
+  producer_indices <- if (!is.null(adjacency)) which(Matrix::rowSums(adjacency) == 0)
+  nutrient_names <- properties$nutrients$names
+  validate_declarations(records$entries, labels, list(labels[producer_indices], nutrient_names))
+  data_ids <- setdiff(names(recipes), c("species", "food_web", "nutrient_nodes", names(component_children)))
   traits <- c("body_mass", "metabolic_class")
   for (request in recipes) {
     required <- if (is_node_allometry(request)) traits else if (
@@ -98,6 +115,16 @@ resolve_ecology <- function(spec, properties, records) {
       competition <- realise_producer_competition(bp, adjacency, path)
       parameters[[id]] <- competition$matrix
       competition_mask <- competition$mask
+    } else if (id %in% nutrient_data_ids) {
+      if (id %in% nutrient_matrix_ids && is.null(adjacency)) {
+        end_abort(sprintf("%s requires a food web.", id), "end_missing_component",
+                  id = id, missing = "food_web", path = path)
+      }
+      if (is.null(nutrient_names)) {
+        end_abort(sprintf("%s requires nutrient nodes.", id), "end_missing_component",
+                  id = id, missing = "nutrient_nodes", path = path)
+      }
+      parameters[[id]] <- realise_nutrient_parameter(bp, labels, producer_indices, nutrient_names, path)
     } else if (id %in% c("attack_rate", "handling_time")) {
       parameters[[id]] <- realise_classic_coefficient(bp, adjacency, parameters$body_mass, path)
     } else if (is_node_allometry(bp)) {
@@ -110,13 +137,14 @@ resolve_ecology <- function(spec, properties, records) {
   properties <- structural_properties(properties)
   plan <- NULL
   present <- component_families(names(paths))
-  if (all(simulation_requirements(present) %in% present)) {
+  if (all(simulation_requirements(present) %in% present) && !"nutrient_intake" %in% present) {
     responses <- names(law_families)[law_families == "functional_response"]
     plan <- make_biomass_plan(adjacency, parameters, intersect(responses, names(recipes)))
   }
   records <- list(recipes = recipes, paths = paths, origins = origins,
                   declared_paths = vapply(records$entries, `[[`, character(1), "path"))
-  list(parameters = parameters, properties = properties, paths = paths, records = records, plan = plan)
+  list(parameters = parameters, properties = properties, paths = paths, records = records,
+       plan = plan, nutrient_links = nutrients$nutrient_links)
 }
 
 is_node_allometry <- function(bp) {

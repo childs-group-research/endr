@@ -36,7 +36,6 @@ build_model <- function(spec, seed = NULL) {
     sampled_web <- food_web_recipe(draw)
   }
   layout <- resolve_structure(records, sampled_web)
-  validate_declarations(records$entries, layout$properties$species$names)
   if (spec$policy == "default" && is.null(layout$web)) {
     end_abort("A default model needs a food web.", "end_missing_component", missing = "food_web")
   }
@@ -44,7 +43,7 @@ build_model <- function(spec, seed = NULL) {
   structure(list(recipe = spec, sampled_food_web = !is.null(sampled_web),
                  providers = resolved$paths, records = resolved$records,
                  properties = resolved$properties, parameters = resolved$parameters,
-                 plan = resolved$plan), class = "end_model")
+                 nutrient_links = resolved$nutrient_links, plan = resolved$plan), class = "end_model")
 }
 
 is_random_web <- function(bp) {
@@ -105,6 +104,9 @@ check_model <- function(model, for_simulation = TRUE) {
     if (length(missing_ids)) {
       end_abort(paste("Missing simulation components:", paste(missing_ids, collapse = ", ")),
                 "end_incomplete_model", missing = missing_ids)
+    }
+    if ("nutrient_intake" %in% present) {
+      end_abort("Simulation of nutrient intake requires nutrient dynamics, which are not yet implemented.")
     }
     check_biomass_plan(model[["plan"]])
   }

@@ -20,7 +20,12 @@ ordinary_feeding_children <- c("efficiency", "maximum_consumption", "hill_expone
                                "consumers_preferences", "intraspecific_interference",
                                "half_saturation_density")
 
-law_families <- c(logistic_growth = "producer_growth", bioenergetic_response = "functional_response",
+nutrient_vector_ids <- c("nutrient_turnover", "nutrient_supply")
+nutrient_matrix_ids <- c("nutrient_concentration", "nutrient_half_saturation")
+nutrient_data_ids <- c(nutrient_vector_ids, nutrient_matrix_ids)
+
+law_families <- c(logistic_growth = "producer_growth", nutrient_intake = "producer_growth",
+                  bioenergetic_response = "functional_response",
                   classic_response = "functional_response", linear_response = "functional_response")
 
 consumer_rate_ids <- c("maximum_consumption", "half_saturation_density",
@@ -39,7 +44,11 @@ component_families <- function(ids) {
 
 ecology_properties <- function(properties, parameters, competition_mask) {
   group <- function(...) structure(list(...), class = "end_property_group")
-  direct <- setdiff(names(parameters), c("consumers_preferences", "producers_competition"))
+  nutrient_ids <- intersect(nutrient_data_ids, names(parameters))
+  for (id in nutrient_ids) {
+    properties$nutrients[[sub("^nutrient_", "", id)]] <- parameters[[id]]
+  }
+  direct <- setdiff(names(parameters), c("consumers_preferences", "producers_competition", nutrient_ids))
   properties[direct] <- parameters[direct]
   if ("consumers_preferences" %in% names(parameters)) {
     properties$consumers <- group(preferences = parameters$consumers_preferences)
