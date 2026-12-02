@@ -56,7 +56,7 @@ component_catalog <- function(id = NULL) {
     preset <- if (weight == "efficiency") "miele2019" else "homogeneous"
     add(weight, preset, "food_web")
   }
-  add("producers_competition", c("scalar", "diagonal"), "food_web")
+  add("producers_competition", c("scalar", "matrix", "edges", "diagonal"), "food_web")
 
   for (law in names(component_children)) {
     children <- component_children[[law]]

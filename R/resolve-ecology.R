@@ -78,10 +78,19 @@ resolve_ecology <- function(spec, properties, records) {
     }
   }
   parameters <- list()
+  competition_mask <- NULL
   for (id in setdiff(names(recipes), c("species", "food_web", names(component_children)))) {
-    parameters[[id]] <- realise_parameter(recipes[[id]], labels, adjacency, templates, paths[[id]][1L])
+    bp <- recipes[[id]]
+    path <- paths[[id]][1L]
+    if (id == "producers_competition") {
+      competition <- realise_producer_competition(bp, adjacency, path)
+      parameters[[id]] <- competition$matrix
+      competition_mask <- competition$mask
+    } else {
+      parameters[[id]] <- realise_parameter(bp, labels, adjacency, templates, path)
+    }
   }
-  properties <- ecology_properties(properties, parameters)
+  properties <- ecology_properties(properties, parameters, competition_mask)
   properties <- structural_properties(properties)
   plan <- NULL
   present <- component_families(names(paths))
@@ -130,31 +139,8 @@ realise_parameter <- function(bp, labels, adjacency, templates, path) {
     return(adjacency * v)
   }
   producer <- if (is.null(adjacency)) rep(FALSE, length(labels)) else Matrix::rowSums(adjacency) == 0
-  if (id == "producers_competition") {
-    indices <- which(producer)
-    i <- rep(indices, each = length(indices))
-    j <- rep(indices, times = length(indices))
-    weights <- if (bp$variant == "diagonal") ifelse(i == j, v$diagonal, v$off_diagonal) else rep(v, length(i))
-    return(Matrix::drop0(Matrix::sparseMatrix(i = i, j = j, x = as.numeric(weights),
-                                 dims = dim(adjacency), dimnames = dimnames(adjacency))))
-  }
   eligible <- switch(id, growth_rate = , carrying_capacity = producer,
                      maximum_consumption = , half_saturation_density = ,
                      intraspecific_interference = !producer, rep(TRUE, length(labels)))
-  result <- stats::setNames(numeric(length(labels)), labels)
-  if (bp$variant == "scalar") {
-    result[eligible] <- v
-  } else if (bp$variant == "map") {
-    if (any(!names(v) %in% labels[eligible])) {
-      end_abort(sprintf("Invalid species for %s.", id), id = id, path = path)
-    }
-    result[names(v)] <- v
-  } else {
-    if (length(v) != length(labels) || any(v[!eligible] != 0)) {
-      end_abort(sprintf("%s needs a full species vector with zeros outside its role.", id),
-                id = id, path = path)
-    }
-    result[] <- v
-  }
-  result
+  realise_node_values(bp, labels, eligible, path, complete = id %in% c("metabolism", "mortality"))
 }

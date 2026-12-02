@@ -50,7 +50,9 @@ A component blueprint, or the updated specification in a pipe.
 }
 \description{
 Node rates accept a nonnegative scalar or a species vector. A scalar fills
-the eligible species. Named values use species labels. Growth and carrying
+the eligible species. All-species rates require a complete named or
+positional vector. For a role-specific rate, use a named subset of eligible
+species, or a full species vector with zeros outside that role. Growth and carrying
 capacity apply to producers; maximum consumption, half-saturation density
 and intraspecific interference apply to consumers. Metabolism and mortality
 apply to all species. Growth, metabolism, mortality, maximum consumption and
@@ -64,6 +66,11 @@ also be a square numeric matrix (consumer rows, resource columns), or a
 table with \code{consumer}, \code{resource} and \code{value}. A matrix implies links at
 its nonzero entries. Every table row implies a link, including a row with
 value zero. Fully labelled matrix axes are aligned to the species order.
-Producer competition operates on producer pairs. Use \code{diagonal} for
-self-competition and \code{off_diagonal} for competition between producers.
+Producer competition operates on producer pairs. Supply a scalar, a
+species-by-species matrix, or a table with \code{producer}, \code{competitor} and
+\code{value}. The row species experiences the effect of the column species.
+A table row of weight zero remains in \code{producers$competition$mask}.
+With a matrix or a diagonal/off-diagonal pattern, only nonzero weights
+enter the mask. Use \code{diagonal} for self-competition and \code{off_diagonal}
+for competition between producers.
 }

@@ -1,27 +1,36 @@
 # Weighted trophic edges use the same endpoint convention as food_web().
 # Keep all rows of a table, including zeros that explicitly declare a link.
 trophic_weight_recipe <- function(id, x, preset, upper = Inf) {
+  species_weight_recipe(id, x, c("consumer", "resource"), preset, upper)
+}
+
+species_weight_recipe <- function(id, x, endpoints, preset = character(), upper = Inf) {
   if (is.matrix(x) || inherits(x, "Matrix")) {
-    value <- weighted_species_matrix(x, id, upper)
-    return(new_blueprint(id, "matrix", value))
+    return(new_blueprint(id, "matrix", weighted_species_matrix(x, id, upper)))
   }
-  if (is.data.frame(x)) {
-    if (sum(names(x) %in% "value") != 1L) {
-      end_abort(sprintf("The %s edge table needs exactly one value column.", id), id = id)
+  if (!is.data.frame(x)) return(rate_recipe(id, x, preset, scalar = TRUE, upper = upper))
+  required <- c(endpoints, "value")
+  for (column in required) {
+    if (sum(names(x) %in% column) != 1L) {
+      end_abort(sprintf("The %s edge table needs exactly one %s column.", id, column), id = id)
     }
-    edges <- tryCatch(food_web_recipe(x)$value, end_input_error = function(e) {
-      e$id <- id
-      stop(e)
-    })
-    value <- x[["value"]]
-    if (!is.numeric(value) || is.object(value) || !is.null(dim(value))) {
-      end_abort(sprintf("The %s value column must be numeric.", id), id = id)
-    }
-    check_edge_values(value, id, upper)
-    edges$value <- as.double(value)
-    return(new_blueprint(id, "edges", edges))
   }
-  rate_recipe(id, x, preset, scalar = TRUE, upper = upper)
+  indices <- tryCatch(lapply(x[endpoints], web_endpoints), end_input_error = function(e) {
+    e$id <- id
+    stop(e)
+  })
+  if (endpoints[1L] == "consumer" && typeof(indices[[1L]]) != typeof(indices[[2L]])) {
+    end_abort("Use the same endpoint type on both trophic axes.", id = id)
+  }
+  edges <- data.frame(consumer = indices[[1L]], resource = indices[[2L]])
+  if (anyDuplicated(edges)) end_abort(sprintf("Duplicate pair in the %s edge table.", id), id = id)
+  value <- x[["value"]]
+  if (!is.numeric(value) || is.object(value) || !is.null(dim(value))) {
+    end_abort(sprintf("The %s value column must be numeric.", id), id = id)
+  }
+  check_edge_values(value, id, upper)
+  edges$value <- as.double(value)
+  new_blueprint(id, "edges", edges)
 }
 
 check_edge_values <- function(values, id, upper) {
@@ -54,7 +63,7 @@ weighted_web <- function(bp) {
   food_web(bp$value)
 }
 
-realise_trophic_weights <- function(bp, adjacency, path) {
+align_species_weights <- function(bp, adjacency, path) {
   labels <- rownames(adjacency)
   weights <- bp$value
   if (bp$variant == "matrix") {
@@ -67,13 +76,9 @@ realise_trophic_weights <- function(bp, adjacency, path) {
     dimnames(weights) <- dimnames(adjacency)
     coords <- Matrix::which(weights != 0, arr.ind = TRUE)
   } else {
-    if (is.integer(weights$consumer)) {
-      i <- weights$consumer
-      j <- weights$resource
-    } else {
-      i <- match(weights$consumer, labels)
-      j <- match(weights$resource, labels)
-    }
+    index <- function(ref) if (is.integer(ref)) ref else match(ref, labels)
+    i <- index(weights$consumer)
+    j <- index(weights$resource)
     if (anyNA(i) || anyNA(j) || any(i > length(labels) | j > length(labels))) {
       end_abort(sprintf("%s references species outside the model.", bp$id),
                 id = bp$id, path = path)
@@ -82,8 +87,13 @@ realise_trophic_weights <- function(bp, adjacency, path) {
     weights <- Matrix::sparseMatrix(i = i, j = j, x = weights$value,
                                     dims = dim(adjacency), dimnames = dimnames(adjacency))
   }
-  if (any(!adjacency[coords])) {
+  list(matrix = weights, coordinates = coords)
+}
+
+realise_trophic_weights <- function(bp, adjacency, path) {
+  weights <- align_species_weights(bp, adjacency, path)
+  if (any(!adjacency[weights$coordinates])) {
     end_abort(sprintf("%s includes a pair outside the food web.", bp$id), id = bp$id, path = path)
   }
-  weights
+  weights$matrix
 }

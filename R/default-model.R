@@ -33,7 +33,7 @@ component_families <- function(ids) {
   unique(c(ids, component_slots(ids)))
 }
 
-ecology_properties <- function(properties, parameters) {
+ecology_properties <- function(properties, parameters, competition_mask) {
   group <- function(...) structure(list(...), class = "end_property_group")
   direct <- setdiff(names(parameters), c("consumers_preferences", "producers_competition"))
   properties[direct] <- parameters[direct]
@@ -43,7 +43,7 @@ ecology_properties <- function(properties, parameters) {
   if ("producers_competition" %in% names(parameters)) {
     competition <- parameters$producers_competition
     properties$producers <- group(competition = group(matrix = competition,
-                                                       mask = competition != 0))
+                                                       mask = competition_mask))
   }
   properties
 }

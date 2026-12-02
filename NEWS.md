@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Supply producer competition as a labelled matrix or edge table, including observed pairs with zero competition. Node parameters accept full species vectors and role-specific named subsets.
 * Inspect available components, their requirements and the properties of a built model. Recover a specification and replace a declared component to build a new branch.
 * Resolve species and feeding links from parameter data. Inspect every declaration and its source with `components()`, including equivalent declarations that share a parameter.
 * Declare food webs with dense or sparse matrices, named adjacency lists, or character and integer edge tables. Explicit species order applies to both matrix axes.
