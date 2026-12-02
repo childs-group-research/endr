@@ -137,9 +137,11 @@ resolve_ecology <- function(spec, properties, records) {
   properties <- structural_properties(properties)
   plan <- NULL
   present <- component_families(names(paths))
-  if (all(simulation_requirements(present) %in% present) && !"nutrient_intake" %in% present) {
-    responses <- names(law_families)[law_families == "functional_response"]
-    plan <- make_biomass_plan(adjacency, parameters, intersect(responses, names(recipes)))
+  if (all(simulation_requirements(present) %in% present)) {
+    laws <- intersect(names(law_families), names(recipes))
+    response <- laws[law_families[laws] == "functional_response"]
+    growth <- laws[law_families[laws] == "producer_growth"]
+    plan <- make_biomass_plan(adjacency, parameters, response, growth, nutrient_names)
   }
   records <- list(recipes = recipes, paths = paths, origins = origins,
                   declared_paths = vapply(records$entries, `[[`, character(1), "path"))

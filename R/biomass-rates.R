@@ -1,6 +1,7 @@
 # Compile link coordinates once. Each incidence matrix has one nonzero per
 # feeding link, so aggregation scales with the number of links in the web.
-make_biomass_plan <- function(adjacency, parameters, response) {
+make_biomass_plan <- function(adjacency, parameters, response, growth = "logistic_growth",
+                              nutrient_labels = character()) {
   links <- Matrix::summary(Matrix::drop0(adjacency))
   consumer <- links$i
   resource <- links$j
@@ -11,7 +12,9 @@ make_biomass_plan <- function(adjacency, parameters, response) {
                          x = rep(1, length(indices)), dims = c(n, length(indices)))
   }
 
-  plan <- list(labels = rownames(adjacency), response = response, parameters = parameters,
+  plan <- list(labels = rownames(adjacency), growth = growth, response = response,
+               nutrient_labels = if (growth == "nutrient_intake") nutrient_labels else character(),
+               parameters = parameters,
                producer = which(Matrix::rowSums(adjacency) == 0),
                consumer = consumer, resource = resource,
                by_consumer = incidence(consumer), by_resource = incidence(resource),
@@ -29,10 +32,16 @@ make_biomass_plan <- function(adjacency, parameters, response) {
 
 check_biomass_plan <- function(plan) {
   p <- plan$parameters
-  growing <- plan$producer[p$growth_rate[plan$producer] > 0]
-  if (any(p$carrying_capacity[growing] <= 0)) {
-    end_abort("Logistic growth requires positive carrying capacity for each growing producer.",
-              id = "carrying_capacity")
+  if (plan$growth == "nutrient_intake") {
+    if (!length(plan$nutrient_labels)) {
+      end_abort("Nutrient intake requires at least one nutrient for simulation.", id = "nutrient_nodes")
+    }
+  } else {
+    growing <- plan$producer[p$growth_rate[plan$producer] > 0]
+    if (any(p$carrying_capacity[growing] <= 0)) {
+      end_abort("Logistic growth requires positive carrying capacity for each growing producer.",
+                id = "carrying_capacity")
+    }
   }
   if (plan$response == "classic_response") {
     invalid <- unique(plan$consumer[plan$consumer_mass <= 0])
@@ -56,16 +65,27 @@ check_biomass_plan <- function(plan) {
 
 biomass_fluxes <- function(state, plan) {
   p <- plan$parameters
-  biomass <- as.numeric(state)
-  names(biomass) <- plan$labels
-
-  # Consumers and zero-rate producers have zero production even at K = 0.
-  growing <- plan$producer[p$growth_rate[plan$producer] > 0]
-  crowding <- as.numeric(p$producers_competition %*% biomass)
-  production <- numeric(length(biomass))
-  names(production) <- plan$labels
-  production[growing] <- p$growth_rate[growing] * biomass[growing] *
-    (1 - crowding[growing] / p$carrying_capacity[growing])
+  biomass <- stats::setNames(as.numeric(state[seq_along(plan$labels)]), plan$labels)
+  production <- stats::setNames(numeric(length(biomass)), plan$labels)
+  producers <- plan$producer
+  if (plan$growth == "nutrient_intake") {
+    labels <- plan$nutrient_labels
+    nutrient <- stats::setNames(as.numeric(state[length(biomass) + seq_along(labels)]), labels)
+    limitation <- rep(Inf, length(producers))
+    for (j in seq_along(nutrient)) {
+      # When the pool is empty its saturation is zero, including at K = 0.
+      n <- nutrient[[j]]
+      fraction <- if (n == 0) 0 else n / (n + p$nutrient_half_saturation[, j])
+      limitation <- pmin(limitation, fraction)
+    }
+    production[producers] <- p$growth_rate[producers] * biomass[producers] * limitation
+  } else {
+    # Consumers and zero-rate producers have zero production even at K = 0.
+    growing <- producers[p$growth_rate[producers] > 0]
+    crowding <- as.numeric(p$producers_competition %*% biomass)
+    production[growing] <- p$growth_rate[growing] * biomass[growing] *
+      (1 - crowding[growing] / p$carrying_capacity[growing])
+  }
 
   i <- plan$consumer
   prey <- biomass[plan$resource]
@@ -98,8 +118,18 @@ biomass_fluxes <- function(state, plan) {
   metabolism <- biomass * p$metabolism
   mortality <- biomass * p$mortality
   derivative <- production + gain - metabolism - loss - mortality
-  list(production = production, gain = gain, loss = loss, metabolism = metabolism,
-       mortality = mortality, derivative = derivative)
+  flux <- list(production = production, gain = gain, loss = loss, metabolism = metabolism,
+               mortality = mortality, derivative = derivative)
+  if (plan$growth == "nutrient_intake") {
+    # Content is per unit of produced biomass. Production already includes
+    # the biomass of each producer, including when it later feeds a consumer.
+    uptake <- as.numeric(crossprod(p$nutrient_concentration, production[producers]))
+    flux$nutrient_uptake <- stats::setNames(uptake, labels)
+    flux$nutrient_supply_flux <- p$nutrient_turnover * (p$nutrient_supply - nutrient)
+    flux$nutrient_derivative <- flux$nutrient_supply_flux - flux$nutrient_uptake
+    flux$derivative <- c(derivative, flux$nutrient_derivative)
+  }
+  flux
 }
 
 # The first argument follows the ODE solver interface for autonomous equations.

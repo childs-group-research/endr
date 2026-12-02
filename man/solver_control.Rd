@@ -2,7 +2,7 @@
 % Please edit documentation in R/solver.R
 \name{solver_control}
 \alias{solver_control}
-\title{Configure the continuous biomass solver}
+\title{Configure the continuous solver for species and nutrients}
 \usage{
 solver_control(
   engine = "deSolve",
@@ -27,5 +27,5 @@ step limit). Step sizes are positive and use model time units.}
 An \code{end_solver_control} for \code{\link[=simulate_model]{simulate_model()}}.
 }
 \description{
-Configure the continuous biomass solver
+Configure the continuous solver for species and nutrients
 }

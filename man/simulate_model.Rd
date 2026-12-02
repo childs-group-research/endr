@@ -9,6 +9,7 @@ simulate_model(
   initial,
   times,
   ...,
+  nutrients = NULL,
   solver = solver_control(),
   extinction = NULL
 )
@@ -23,18 +24,25 @@ to repeat, one value per species in model order, or a fully named vector.}
 
 \item{...}{Reserved. Solver settings must be supplied through \code{solver}.}
 
+\item{nutrients}{Initial nutrient abundances for \code{\link[=nutrient_intake]{nutrient_intake()}}. Supply
+an unnamed scalar to repeat, one value per nutrient in model order, or a
+fully named vector. All values must be finite and nonnegative. Models
+with logistic growth use \code{NULL} even if nutrient nodes were declared.}
+
 \item{solver}{Controls from \code{\link[=solver_control]{solver_control()}}.}
 
 \item{extinction}{Use \code{NULL} for continuous integration without removals.}
 }
 \value{
 An \code{end_solution} with saved \code{time}, \code{status} and \code{solver}.
-Use \code{\link[=biomass_matrix]{biomass_matrix()}} to extract the time-by-species observations.
+Use \code{\link[=biomass_matrix]{biomass_matrix()}} to extract the time-by-species observations. The
+\code{nutrients} matrix has one column per integrated nutrient and one row per
+observation time.
 }
 \description{
-Solve the continuous biomass equations at the requested times. This stage
-supports species-only runs with extinction disabled, using either LSODAR or
-RADAU. An incomplete model reports all missing simulation components.
+Solve the species biomass equations and, for nutrient-limited growth,
+the nutrient abundance equations at the requested times. Both LSODAR and
+RADAU support continuous integration with extinction disabled.
 }
 \examples{
 web <- food_web(data.frame(consumer = "grazer", resource = "alga"))

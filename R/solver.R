@@ -1,4 +1,4 @@
-#' Configure the continuous biomass solver
+#' Configure the continuous solver for species and nutrients
 #'
 #' @param engine The solver package, `"deSolve"`.
 #' @param method The integration method, `"lsodar"` or `"radau"`.
@@ -66,15 +66,15 @@ solve_continuous <- function(plan, initial, times, solver) {
     fail("The solver returned an invalid state matrix.")
   }
 
-  # Read by position: a species is allowed to have the name 'time'.
+  # Read by position because an ecological state can have the name 'time'.
   observed <- as.double(out[, 1L])
-  biomass <- out[, -1L, drop = FALSE]
+  states <- out[, -1L, drop = FALSE]
   bad <- which(!is.finite(observed) |
-                 rowSums(!is.finite(biomass) | biomass < -controls$atol) > 0L)
+                 rowSums(!is.finite(states) | states < -controls$atol) > 0L)
   if (length(bad)) {
     previous <- max(1L, bad[[1L]] - 1L)
     last_time <- if (bad[[1L]] == 1L) times[[1L]] else observed[[previous]]
-    fail("The solver returned a nonfinite time or an invalid biomass.", last_time)
+    fail("The solver returned a nonfinite time or an invalid state value.", last_time)
   }
   status <- attr(out, "istate", exact = TRUE)[1L]
   success <- if (controls$method == "lsodar") 2L else 1L
@@ -87,7 +87,7 @@ solve_continuous <- function(plan, initial, times, solver) {
   }
   # Retain any diagnostic issued on a successful integration.
   for (note in unique(backend_warnings)) warning(note, call. = FALSE)
-  biomass[biomass < 0] <- 0
-  dimnames(biomass) <- list(NULL, plan$labels)
-  biomass
+  states[states < 0] <- 0
+  dimnames(states) <- list(NULL, c(plan$labels, plan$nutrient_labels))
+  states
 }

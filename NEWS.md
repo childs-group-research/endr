@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Simulate nutrient-limited growth by supplying initial nutrient abundances to `simulate_model()`. Each producer grows at the rate set by its most limiting nutrient. Nutrient pools change through environmental turnover and uptake by producers.
 * Specify nutrient-limited growth with labelled nutrient pools, turnover, supply, and producer-by-nutrient content and half-saturation matrices.
 * A linear model can be built and inspected with assimilation efficiency omitted, as in Julia v0.3.2. Supply efficiency explicitly to simulate with consumer-specific consumption rates and resource preferences.
 * Simulate classic feeding with attack rates, prey-specific handling times and consumer body masses. Each feeding link removes gross intake from the prey and adds the assimilated fraction to the consumer.

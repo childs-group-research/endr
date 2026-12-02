@@ -1,25 +1,32 @@
 #' Integrate a model on an observation grid
 #'
-#' Solve the continuous biomass equations at the requested times. This stage
-#' supports species-only runs with extinction disabled, using either LSODAR or
-#' RADAU. An incomplete model reports all missing simulation components.
+#' Solve the species biomass equations and, for nutrient-limited growth,
+#' the nutrient abundance equations at the requested times. Both LSODAR and
+#' RADAU support continuous integration with extinction disabled.
 #'
 #' @param model A built model or specification to build once before integration.
 #' @param initial Nonnegative finite initial biomasses. Supply an unnamed scalar
 #'   to repeat, one value per species in model order, or a fully named vector.
 #' @param times At least two strictly increasing finite observation times.
 #' @param ... Reserved. Solver settings must be supplied through `solver`.
+#' @param nutrients Initial nutrient abundances for [nutrient_intake()]. Supply
+#'   an unnamed scalar to repeat, one value per nutrient in model order, or a
+#'   fully named vector. All values must be finite and nonnegative. Models
+#'   with logistic growth use `NULL` even if nutrient nodes were declared.
 #' @param solver Controls from [solver_control()].
 #' @param extinction Use `NULL` for continuous integration without removals.
 #' @return An `end_solution` with saved `time`, `status` and `solver`.
-#'   Use [biomass_matrix()] to extract the time-by-species observations.
+#'   Use [biomass_matrix()] to extract the time-by-species observations. The
+#'   `nutrients` matrix has one column per integrated nutrient and one row per
+#'   observation time.
 #' @examples
 #' web <- food_web(data.frame(consumer = "grazer", resource = "alga"))
 #' run <- simulate_model(default_model(web), c(alga = 0.5, grazer = 0.1),
 #'                       times = 0:2, extinction = NULL)
 #' biomass_matrix(run)
 #' @export
-simulate_model <- function(model, initial, times, ..., solver = solver_control(), extinction = NULL) {
+simulate_model <- function(model, initial, times, ..., nutrients = NULL,
+                           solver = solver_control(), extinction = NULL) {
   if (...length()) end_abort("Unknown simulation argument. Pass solver settings in solver_control().")
   if (!is.null(extinction)) end_abort("This continuous solver requires extinction = NULL.")
   if (!inherits(solver, "end_solver_control")) end_abort("Supply a solver_control() object.")
@@ -30,26 +37,37 @@ simulate_model <- function(model, initial, times, ..., solver = solver_control()
     end_abort("Supply at least two finite, strictly increasing observation times.")
   }
   times <- as.double(times)
-  labels <- model$species$names
-  initial <- align_initial_biomass(initial, labels)
-  values <- solve_continuous(model[["plan"]], initial, times, solver)
+  plan <- model[["plan"]]
+  biomass <- align_initial_state(initial, plan$labels, "species")
+  nutrient_labels <- plan$nutrient_labels
+  if (length(nutrient_labels) && is.null(nutrients)) {
+    end_abort("Supply initial nutrient abundances in nutrients for nutrient-limited growth.")
+  }
+  if (!length(nutrient_labels) && !is.null(nutrients)) {
+    end_abort("This growth law has no nutrient states. Supply nutrients = NULL.")
+  }
+  if (length(nutrient_labels)) nutrients <- align_initial_state(nutrients, nutrient_labels, "nutrients")
+  values <- solve_continuous(plan, c(biomass, nutrients), times, solver)
+  species_columns <- seq_along(biomass)
+  nutrient_columns <- length(biomass) + seq_along(nutrient_labels)
   structure(list(time = times, status = "completed", solver = solver,
-                 model = model, biomass = values), class = "end_solution")
+                 model = model, biomass = values[, species_columns, drop = FALSE],
+                 nutrients = values[, nutrient_columns, drop = FALSE]), class = "end_solution")
 }
 
-align_initial_biomass <- function(x, labels) {
+align_initial_state <- function(x, labels, compartment) {
   if (!is.numeric(x) || !is.null(dim(x)) || any(!is.finite(x)) || any(x < 0)) {
-    end_abort("Initial biomasses must be finite nonnegative numbers.")
+    end_abort(sprintf("Initial values for %s must be finite nonnegative numbers.", compartment))
   }
   if (!is.null(names(x))) {
     if (length(x) != length(labels) || !setequal(names(x), labels)) {
-      end_abort("Named initial biomasses must identify every species exactly once.")
+      end_abort(sprintf("Supply each name in the %s index exactly once.", compartment))
     }
     x <- x[labels]
   } else if (length(x) == 1L) {
     x <- rep(x, length(labels))
   } else if (length(x) != length(labels)) {
-    end_abort("Supply a scalar initial biomass or one value per species.")
+    end_abort(sprintf("Supply a scalar or one initial value per entry in the %s index.", compartment))
   }
   stats::setNames(as.double(x), labels)
 }

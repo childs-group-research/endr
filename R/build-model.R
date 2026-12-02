@@ -105,9 +105,6 @@ check_model <- function(model, for_simulation = TRUE) {
       end_abort(paste("Missing simulation components:", paste(missing_ids, collapse = ", ")),
                 "end_incomplete_model", missing = missing_ids)
     }
-    if ("nutrient_intake" %in% present) {
-      end_abort("Simulation of nutrient intake requires nutrient dynamics, which are not yet implemented.")
-    }
     check_biomass_plan(model[["plan"]])
   }
   invisible(model)
