@@ -1,8 +1,21 @@
 # Generating Julia reference cases
 
-Use this directory for scripts that reproduce the expected values used in R tests. The first planned numerical case is the grazer–alga example in the [model guide](../guide/ecological-dynamics-guide.qmd). The package skeleton does not yet contain a generator or generated test data.
+The [grazer–alga case](../../tests/testthat/fixtures/alga-grazer/README.md) supplies a fixed food web, realised inputs, initial derivatives and a full reference trajectory. R contributors can read its CSVs directly. Rebuilding the expected values is an optional developer task. The [generator](generate-alga-grazer.jl) uses the pinned Julia checkout and checks the loaded source path, package version and clean commit.
 
-1. Populate the [pinned upstream checkout](../../upstream/PROVENANCE.md). When adding the first generator, record the Julia environment here and load the package from that checkout. Check its loaded source path and record the upstream commit and Julia version.
-2. Give the case a name. Save the ordered species and nutrient labels, realised adjacency matrix, parameter values, initial state and units. For a random web, retain the realised matrix so every R solver receives the same inputs.
-3. For a numerical case, record the derivative at the initial state and the trajectory at specified times. Record the solver, tolerances and event settings used in Julia. State the absolute and relative comparison tolerances for the R test. Integer indices, labels and graph structure can be compared exactly.
-4. Commit the generator here and its human-readable output under [test fixtures](../../tests/testthat/fixtures/README.md). Link both to the behaviour in the [porting map](../porting/porting-map.tsv). Include the command for reproducing the case so a reviewer can regenerate the expected values independently.
+From the R repository root, populate the [reference checkout](../../upstream/PROVENANCE.md). With Julia 1.12.5 available, run the following command. It creates a temporary project, resolves Julia dependencies using the usual Julia depot and writes to a fresh directory under the system temporary folder. The first run can take time to download and compile dependencies.
+
+```sh
+git submodule update --init upstream/EcologicalNetworksDynamics.jl
+julia --startup-file=no -e '
+  using Pkg
+  Pkg.activate(; temp = true)
+  Pkg.develop(path = realpath("upstream/EcologicalNetworksDynamics.jl"))
+  output = mktempdir(; cleanup = false)
+  push!(ARGS, output)
+  include("dev/reference/generate-alga-grazer.jl")
+'
+```
+
+The generator prints its output directory and solver-package versions. The expected versions and tolerances for this case are in the [fixture notes](../../tests/testthat/fixtures/alga-grazer/README.md). Compare the generated CSVs with the committed files before adopting any changes. The temporary project resolves compatible dependencies, so newer Julia solver releases can change the last digits.
+
+For a new numerical case, save the ordered species and nutrient labels, realised network, parameter values, initial state and units. Record the derivative at the initial state and the trajectory at specified times, with its generator, exact upstream revision, solver settings, events and comparison tolerances. For random webs, save the realised matrix. Keep the generator here and its expected values under [test fixtures](../../tests/testthat/fixtures/README.md). Link the covered behaviour in the [porting map](../porting/porting-map.tsv).

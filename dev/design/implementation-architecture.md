@@ -109,7 +109,7 @@ vapply(c("lsodar", "radau"), function(method) {
 }, numeric(2))
 ```
 
-Both methods finished near `c(0.09253053, 0.16843268)`. Across all 321 saved observations and both biomass columns, the maximum absolute differences from the guide's Julia trajectory were **2.74 × 10⁻⁸ or less for LSODAR** and **5.98 × 10⁻⁸ or less for RADAU** using deSolve 1.42. These are observed discrepancies for this example. Formal tolerances and fixture provenance belong with the [reference cases](../reference/README.md).
+Both methods finished near `c(0.09253053, 0.16843268)`. Across all 321 saved observations and both biomass columns, the maximum absolute differences from the guide's Julia trajectory were **2.74 × 10⁻⁸ or less for LSODAR** and **5.98 × 10⁻⁸ or less for RADAU** using deSolve 1.42. The [grazer–alga reference case](../../tests/testthat/fixtures/alga-grazer/README.md) supplies the labelled inputs, Julia derivatives, trajectory and case-specific comparison tolerances. Its [regeneration instructions](../reference/README.md) are for contributors updating the expected values.
 
 ## Implementation sequence and acceptance criteria
 
