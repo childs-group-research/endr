@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Use `state_index()` to identify the integrated species and nutrients in order. Extract their time series with `biomass_matrix()` and `nutrient_matrix()`, including one-column and empty selections.
 * Simulate nutrient-limited growth by supplying initial nutrient abundances to `simulate_model()`. Each producer grows at the rate set by its most limiting nutrient. Nutrient pools change through environmental turnover and uptake by producers.
 * Specify nutrient-limited growth with labelled nutrient pools, turnover, supply, and producer-by-nutrient content and half-saturation matrices.
 * A linear model can be built and inspected with assimilation efficiency omitted, as in Julia v0.3.2. Supply efficiency explicitly to simulate with consumer-specific consumption rates and resource preferences.

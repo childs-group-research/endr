@@ -16,9 +16,8 @@
 #' @param solver Controls from [solver_control()].
 #' @param extinction Use `NULL` for continuous integration without removals.
 #' @return An `end_solution` with saved `time`, `status` and `solver`.
-#'   Use [biomass_matrix()] to extract the time-by-species observations. The
-#'   `nutrients` matrix has one column per integrated nutrient and one row per
-#'   observation time.
+#'   Use [state_index()] to see the integrated state order and [biomass_matrix()]
+#'   or [nutrient_matrix()] to extract observations by compartment.
 #' @examples
 #' web <- food_web(data.frame(consumer = "grazer", resource = "alga"))
 #' run <- simulate_model(default_model(web), c(alga = 0.5, grazer = 0.1),
@@ -70,28 +69,4 @@ align_initial_state <- function(x, labels, compartment) {
     end_abort(sprintf("Supply a scalar or one initial value per entry in the %s index.", compartment))
   }
   stats::setNames(as.double(x), labels)
-}
-
-#' Extract the saved biomasses
-#'
-#' @param x A solution from [simulate_model()].
-#' @param species Species labels or positive whole-number indices, in the
-#'   desired order. The default selects all species.
-#' @return A double matrix with one row per saved time and one labelled column
-#'   per selected species, including for an empty or single-species selection.
-#' @export
-biomass_matrix <- function(x, species = NULL) {
-  if (!inherits(x, "end_solution")) end_abort("Supply a solution from simulate_model().")
-  biomass <- x[["biomass"]]
-  if (is.null(species)) return(biomass)
-  if (!is.null(dim(species)) || anyNA(species) || anyDuplicated(species)) {
-    end_abort("Species selectors must be a vector of unique labels or indices.")
-  }
-  if (is.character(species)) {
-    if (any(!species %in% colnames(biomass))) end_abort("Unknown species label.")
-  } else if (!is.numeric(species) || any(!is.finite(species)) ||
-             any(species != trunc(species) | species < 1L | species > ncol(biomass))) {
-    end_abort("Species indices must be positive whole numbers within the model.")
-  }
-  biomass[, species, drop = FALSE]
 }

@@ -23,7 +23,7 @@ test_that("producer growth and nutrient replacement balance at the guide equilib
     run <- simulate_model(model, 1, c(0, 50, 200, 2000), nutrients = 5,
                           solver = solver_control(method = method))
     expect_true(abs(biomass_matrix(run)[4L, "alga"] - 20) <= 20 * 1e-4)
-    expect_true(abs(run[["nutrients"]][4L, "N"] - 1) <= 1e-4)
+    expect_true(abs(nutrient_matrix(run)[4L, "N"] - 1) <= 1e-4)
   }
 })
 
@@ -81,7 +81,7 @@ test_that("an initially empty nutrient pool recovers through supply over time", 
   solution <- simulate_model(model, 2, times, nutrients = 0,
                              solver = solver_control(rtol = 1e-10, atol = 1e-12))
   # With zero draw on the pool, N(t) = 4(1 - exp(-t/2)) independently of biomass.
-  expect_true(all(abs(solution[["nutrients"]][, "N"] - 4 * (1 - exp(-times / 2))) < 1e-8))
+  expect_true(all(abs(nutrient_matrix(solution)[, "N"] - 4 * (1 - exp(-times / 2))) < 1e-8))
   expect_true(all(diff(biomass_matrix(solution)[, "alga"]) > 0))
 })
 

@@ -35,9 +35,8 @@ with logistic growth use \code{NULL} even if nutrient nodes were declared.}
 }
 \value{
 An \code{end_solution} with saved \code{time}, \code{status} and \code{solver}.
-Use \code{\link[=biomass_matrix]{biomass_matrix()}} to extract the time-by-species observations. The
-\code{nutrients} matrix has one column per integrated nutrient and one row per
-observation time.
+Use \code{\link[=state_index]{state_index()}} to see the integrated state order and \code{\link[=biomass_matrix]{biomass_matrix()}}
+or \code{\link[=nutrient_matrix]{nutrient_matrix()}} to extract observations by compartment.
 }
 \description{
 Solve the species biomass equations and, for nutrient-limited growth,
