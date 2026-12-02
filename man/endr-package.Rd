@@ -6,7 +6,7 @@
 \alias{endr-package}
 \title{endr: Ecological Network Dynamics in R}
 \description{
-Development scaffold for a standalone R port of the Julia package 'EcologicalNetworksDynamics.jl'. The project documents the proposed interface and the reference behaviour for ecological network models.
+Build ecological model specifications from reusable components and inspect named food webs as sparse consumer-by-resource matrices. Implements the first components of a standalone R port of the Julia package 'EcologicalNetworksDynamics.jl'.
 }
 \author{
 \strong{Maintainer}: Package Maintainer \email{maintainer@example.invalid}

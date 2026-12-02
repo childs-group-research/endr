@@ -1,6 +1,13 @@
 # endr
 
-`endr` is a standalone R port of EcologicalNetworksDynamics.jl v0.3.2 in development. The planned API builds ecological models from components using `+` or the native R pipe `|>`, then simulates them with an R solver. The current package installs and provides package help. Model construction and simulation are planned.
+`endr` is a standalone R port of EcologicalNetworksDynamics.jl v0.3.2 in development. You can build a named food web from a table of feeding links, combine components with `+` or the native R pipe `|>`, and inspect the resulting sparse matrix. Growth laws and simulation are later implementation tasks.
+
+```r
+library(endr)
+feeding <- data.frame(consumer = "grazer", resource = "alga")
+web <- model_spec() |> species(c("alga", "grazer")) |> food_web(feeding) |> build_model()
+web$trophic$matrix["grazer", "alga"]  # TRUE: the grazer consumes the alga
+```
 
 ## Where to start
 

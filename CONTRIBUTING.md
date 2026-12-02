@@ -35,7 +35,7 @@ devtools::test()
 devtools::check()
 ```
 
-From a terminal at the repository root, run the first task's tests with `Rscript --vanilla -e 'devtools::test(filter = "food-web|model-spec", stop_on_failure = TRUE)'`. On the scaffold both tests skip. Their assertions are already in place. Remove the two `skip()` lines when starting that task. On GitHub, the [R CMD check workflow](.github/workflows/R-CMD-check.yaml) runs on pull requests and pushes to the main branch.
+From a terminal at the repository root, run the first task's tests with `Rscript --vanilla -e 'devtools::test(filter = "food-web|model-spec", stop_on_failure = TRUE)'`. On GitHub, the [R CMD check workflow](.github/workflows/R-CMD-check.yaml) runs on pull requests and pushes to the main branch.
 
 ## Working with the Julia reference
 

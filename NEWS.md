@@ -1,4 +1,5 @@
 # endr 0.0.0.9000
 
+* Build named food webs from consumer–resource tables with `model_spec()`, `species()` and `food_web()`. Compose with `+` or `|>`, inspect the sparse feeding matrix, and use `check_model()` to see which simulation components are missing.
 * Established the R package scaffold, contributor workflow, and reference to EcologicalNetworksDynamics.jl v0.3.2.
 * Adopted `endr` as the package name.
