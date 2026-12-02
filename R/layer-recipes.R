@@ -1,0 +1,164 @@
+#' Specify non-trophic interactions
+#'
+#' A layer link runs from the species exerting the effect (row) to the
+#' species receiving it (column). Competition for space links two producers.
+#' Facilitation targets producers. Interference links consumers sharing at
+#' least one prey. Refuge providers are producers, and their recipients are
+#' prey. All four layers exclude self-links.
+#'
+#' A full layer can embed its components or refer to independent declarations.
+#' Supply an explicit `NULL` for a field to get that component from a separate
+#' declaration. The automatic model selects classic feeding and logistic
+#' growth when given a full layer, including a layer with zero links.
+#'
+#' @param ... For a full layer, supply `topology` as an actor-by-recipient
+#'   binary matrix, a named adjacency list, a table of `from` and `to`
+#'   endpoints, or a matching topology blueprint. For a separate component,
+#'   supply the layer name (`"competition"`, `"facilitation"`, `"interference"`,
+#'   or `"refuge"`), followed by `topology` or `value` as appropriate.
+#'   The standalone functional form defaults to `value = "default"`.
+#'   An unnamed leading model specification appends the component.
+#' @param intensity One finite nonnegative scalar or a matching intensity
+#'   blueprint. The intensity multiplies the summed biomass of the actors
+#'   targeting each recipient.
+#' @param functional_form The string `"default"`, a matching functional-form
+#'   blueprint, or a function taking the original quantity and the incoming
+#'   effect and returning one finite number. Interference uses a fixed additive
+#'   effect. For the other layers, supply this option by its full name.
+#' @return A component blueprint, or the updated specification in a pipe.
+#' @examples
+#' web <- food_web(list(snail = "kelp", urchin = c("kelp", "eelgrass")))
+#' layer <- refuge_layer(list(eelgrass = "kelp"), intensity = 0.25)
+#' model <- build_model(default_model(web, layer))
+#' has_component(model, "refuge_layer")
+#' @name nontrophic_layer_components
+NULL
+
+#' @rdname nontrophic_layer_components
+#' @export
+competition_layer <- function(..., intensity = 1, functional_form = "default") {
+  component_call(function(topology) layer_composite_recipe(
+    "competition", topology, intensity, functional_form), list(...))
+}
+
+#' @rdname nontrophic_layer_components
+#' @export
+facilitation_layer <- function(..., intensity = 1, functional_form = "default") {
+  component_call(function(topology) layer_composite_recipe(
+    "facilitation", topology, intensity, functional_form), list(...))
+}
+
+#' @rdname nontrophic_layer_components
+#' @export
+interference_layer <- function(..., intensity = 1) {
+  component_call(function(topology) layer_composite_recipe(
+    "interference", topology, intensity), list(...))
+}
+
+#' @rdname nontrophic_layer_components
+#' @export
+refuge_layer <- function(..., intensity = 1, functional_form = "default") {
+  component_call(function(topology) layer_composite_recipe(
+    "refuge", topology, intensity, functional_form), list(...))
+}
+
+#' @rdname nontrophic_layer_components
+#' @export
+layer_topology <- function(...) {
+  component_call(layer_topology_recipe, list(...))
+}
+
+#' @rdname nontrophic_layer_components
+#' @export
+layer_intensity <- function(...) {
+  component_call(layer_intensity_recipe, list(...))
+}
+
+#' @rdname nontrophic_layer_components
+#' @export
+layer_functional_form <- function(...) {
+  component_call(layer_functional_form_recipe, list(...))
+}
+
+check_layer_name <- function(layer) {
+  if (!is.character(layer) || length(layer) != 1L || !is.null(attributes(layer)) ||
+      is.na(layer) || !layer %in% layer_names) {
+    end_abort("Supply one exact layer name: competition, facilitation, interference or refuge.")
+  }
+}
+
+layer_composite_recipe <- function(layer, topology, intensity, functional_form = NULL) {
+  id <- paste0(layer, "_layer")
+  children <- list(topology = topology, intensity = intensity)
+  if (layer != "interference") children["functional_form"] <- list(functional_form)
+  for (field in layer_fields(layer)) {
+    child <- children[[field]]
+    if (is.null(child)) next
+    if (inherits(child, "end_blueprint")) {
+      expected <- paste(layer, field, sep = "_")
+      if (child$id != expected) end_abort(sprintf("Expected %s in %s.", expected, id), id = id)
+    } else {
+      make <- switch(field, topology = layer_topology_recipe, intensity = layer_intensity_recipe,
+                     functional_form = layer_functional_form_recipe)
+      children[[field]] <- make(layer, child)
+    }
+  }
+  new_blueprint(id, "composite", children)
+}
+
+layer_topology_recipe <- function(layer, topology) {
+  check_layer_name(layer)
+  id <- paste0(layer, "_topology")
+  if (is.data.frame(topology)) {
+    if (sum(names(topology) %in% "from") != 1L || sum(names(topology) %in% "to") != 1L) {
+      end_abort(sprintf("%s requires exactly one from and one to column.", id), id = id)
+    }
+    topology <- topology[c("from", "to")]
+    names(topology) <- c("consumer", "resource")
+  } else if (inherits(topology, "end_composable") ||
+             !(is.matrix(topology) || inherits(topology, "Matrix") || is.list(topology))) {
+    end_abort(sprintf("Supply a binary matrix, from/to table or named adjacency list for %s.", id), id = id)
+  }
+  bp <- with_layer_topology_diagnostics(food_web_recipe(topology), id)
+  new_blueprint(id, bp$variant, bp$value)
+}
+
+with_layer_topology_diagnostics <- function(expr, id) {
+  tryCatch(expr, end_input_error = function(e) {
+    detail <- sub("food[- ]web|feeding", "layer", conditionMessage(e), ignore.case = TRUE)
+    detail <- sub("consumers and resources", "actors and recipients", detail, fixed = TRUE)
+    detail <- sub("consumer names", "actor names", detail, fixed = TRUE)
+    detail <- sub("Adjacency-list resources", "Adjacency-list recipients", detail, fixed = TRUE)
+    e$message <- paste0(id, ": ", sub(" consumes ", " targets ", detail, fixed = TRUE))
+    e$id <- id
+    stop(e)
+  })
+}
+
+layer_intensity_recipe <- function(layer, value) {
+  check_layer_name(layer)
+  rate_recipe(paste0(layer, "_intensity"), value, scalar = TRUE)
+}
+
+default_layer_functions <- list(
+  competition = function(x, dx) if (x < 0) x else max(0, x * (1 - dx)),
+  facilitation = function(x, dx) x * (1 + dx),
+  refuge = function(x, dx) x / (1 + dx)
+)
+
+layer_functional_form_recipe <- function(layer, value = "default") {
+  check_layer_name(layer)
+  id <- paste0(layer, "_functional_form")
+  if (layer == "interference") end_abort("Interference has a fixed additive effect.", id = id)
+  if (identical(value, "default")) return(new_blueprint(id, "default", default_layer_functions[[layer]]))
+  if (!is.function(value)) end_abort(sprintf("Supply a function or \"default\" for %s.", id), id = id)
+  if (!is.primitive(value)) {
+    matched <- tryCatch(match.call(value, quote(f(1, 1))), error = function(e) NULL)
+    args <- formals(value)
+    required <- names(args)[vapply(args, identical, logical(1), quote(expr = ))]
+    if (is.null(matched) || !all(setdiff(required, "...") %in% names(matched))) {
+      end_abort(sprintf("%s needs a function callable with two positional arguments.", id), id = id)
+    }
+  }
+  new_blueprint(id, "function", value)
+}

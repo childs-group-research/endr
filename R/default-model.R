@@ -6,6 +6,9 @@
 #' selects classic feeding and the Binzer rates for automatically supplied
 #' growth, carrying capacity (for logistic growth), metabolism, attack and
 #' handling. Explicit component recipes retain their supplied values.
+#' A full non-trophic layer selects classic feeding and requires logistic
+#' growth in a runnable model. Individual layer parameters can be inspected
+#' independently of an active layer.
 #'
 #' @param ... Unnamed blueprints or bundles, as in [model_spec()].
 #' @return An `end_spec` that can be extended with `+` or the native pipe.
@@ -28,6 +31,16 @@ nutrient_vector_ids <- c("nutrient_turnover", "nutrient_supply")
 nutrient_matrix_ids <- c("nutrient_concentration", "nutrient_half_saturation")
 nutrient_data_ids <- c(nutrient_vector_ids, nutrient_matrix_ids)
 
+layer_names <- c("competition", "facilitation", "interference", "refuge")
+layer_ids <- paste0(layer_names, "_layer")
+layer_fields <- function(layer) {
+  c("topology", "intensity", if (layer != "interference") "functional_form")
+}
+layer_children <- stats::setNames(lapply(layer_names, function(layer) {
+  paste(layer, layer_fields(layer), sep = "_")
+}), layer_ids)
+layer_child_ids <- unname(unlist(layer_children))
+
 law_families <- c(logistic_growth = "producer_growth", nutrient_intake = "producer_growth",
                   bioenergetic_response = "functional_response",
                   classic_response = "functional_response", linear_response = "functional_response")
@@ -43,7 +56,14 @@ component_slots <- function(ids) {
 }
 
 component_families <- function(ids) {
-  unique(c(ids, component_slots(ids)))
+  unique(c(ids, component_family(ids)))
+}
+
+# Layers share a family, while each occupies a separate slot in a model.
+component_family <- function(ids) {
+  family <- component_slots(ids)
+  family[ids %in% layer_ids] <- "nontrophic_layer"
+  family
 }
 
 ecology_properties <- function(properties, parameters, competition_mask) {

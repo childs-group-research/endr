@@ -24,7 +24,7 @@ component_catalog <- function(id = NULL) {
   rows <- list()
   add <- function(id, variants, requires = character(), can_imply = character(),
                   can_embed = character(), conflicts = character()) {
-    block <- data.frame(id = id, family = component_slots(id), variant = variants)
+    block <- data.frame(id = id, family = component_family(id), variant = variants)
     block$requires <- rep(list(requires), length(variants))
     block$can_imply <- rep(list(can_imply), length(variants))
     block$can_embed <- rep(list(can_embed), length(variants))
@@ -79,12 +79,19 @@ component_catalog <- function(id = NULL) {
     }
   }
   add("producers_competition", c("scalar", "matrix", "edges", "diagonal"), "food_web")
+  for (layer in layer_names) {
+    add(paste0(layer, "_topology"), c("matrix", "edges"), "food_web")
+    add(paste0(layer, "_intensity"), "scalar")
+    if (layer != "interference") add(paste0(layer, "_functional_form"), c("default", "function"))
+  }
 
   for (law in names(component_children)) {
     children <- component_children[[law]]
-    alternatives <- names(law_families)[law_families == component_slots(law)]
+    alternatives <- setdiff(names(law_families)[law_families == component_slots(law)], law)
+    if (law %in% layer_ids) alternatives <- layer_incompatible_laws
+    if (law %in% layer_incompatible_laws) alternatives <- c(alternatives, "nontrophic_layer")
     add(law, "composite", component_build_requirements(law), can_embed = children,
-        conflicts = setdiff(alternatives, law))
+        conflicts = alternatives)
   }
 
   result <- do.call(rbind, rows)

@@ -31,6 +31,9 @@ make_biomass_plan <- function(adjacency, parameters, response, growth = "logisti
 }
 
 check_biomass_plan <- function(plan) {
+  if (length(plan$layers)) {
+    end_abort("Simulation with non-trophic layer effects is not yet implemented.")
+  }
   p <- plan$parameters
   if (plan$growth == "nutrient_intake") {
     if (!length(plan$nutrient_labels)) {

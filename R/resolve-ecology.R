@@ -1,13 +1,17 @@
-component_children <- list(logistic_growth = ordinary_growth_children,
+component_children <- c(list(logistic_growth = ordinary_growth_children,
                            nutrient_intake = c("nutrient_nodes", "growth_rate", nutrient_data_ids),
                            bioenergetic_response = ordinary_feeding_children,
                            classic_response = c("body_mass", "efficiency", "hill_exponent",
                                                 "consumers_preferences", "intraspecific_interference",
                                                 "handling_time", "attack_rate"),
-                           linear_response = c("consumption_rate", "consumers_preferences", "efficiency"))
+                           linear_response = c("consumption_rate", "consumers_preferences", "efficiency")),
+                        layer_children)
+
+layer_incompatible_laws <- c("nutrient_intake", "bioenergetic_response", "linear_response")
 
 component_build_requirements <- function(id) {
   children <- component_children[[id]]
+  if (id %in% layer_ids) return(c("body_mass", "metabolic_class", children))
   if (id == "linear_response") setdiff(children, "efficiency") else children
 }
 
@@ -55,7 +59,8 @@ resolve_ecology <- function(spec, properties, records) {
     preset <- if (warm) "binzer2016" else "miele2019"
     growth <- if (nutrient_signal) nutrient_intake(growth_rate = preset) else
       logistic_growth(growth_rate = preset, carrying_capacity = if (warm) preset else 1)
-    feeding <- if (warm) classic_response(attack_rate = preset, handling_time = preset) else
+    layered <- any(layer_ids %in% names(recipes))
+    feeding <- if (warm || layered) classic_response(attack_rate = preset, handling_time = preset) else
       bioenergetic_response()
     parents <- list(growth, feeding)
     for (parent in parents) {
@@ -72,6 +77,13 @@ resolve_ecology <- function(spec, properties, records) {
     if (is.null(recipes$metabolism)) install(metabolism(preset), "default.metabolism", "default")
     if (is.null(recipes$mortality)) install(mortality(0), "default.mortality", "default")
   }
+  active_ids <- intersect(layer_ids, names(recipes))
+  conflicts <- intersect(layer_incompatible_laws, names(recipes))
+  if (length(active_ids) && length(conflicts)) {
+    ids <- c(active_ids[1L], conflicts[1L])
+    end_abort(sprintf("%s is incompatible with %s.", ids[1L], ids[2L]),
+              "end_component_conflict", id = ids, path = unname(unlist(paths[ids])))
+  }
   adjacency <- properties$trophic$matrix
   labels <- properties$species$names
   records$recipes <- recipes
@@ -86,7 +98,8 @@ resolve_ecology <- function(spec, properties, records) {
   producer_indices <- if (!is.null(adjacency)) which(Matrix::rowSums(adjacency) == 0)
   nutrient_names <- properties$nutrients$names
   validate_declarations(records$entries, labels, list(labels[producer_indices], nutrient_names))
-  data_ids <- setdiff(names(recipes), c("species", "food_web", "nutrient_nodes", names(component_children)))
+  data_ids <- setdiff(names(recipes), c("species", "food_web", "nutrient_nodes",
+                                        names(component_children), layer_child_ids))
   traits <- c("body_mass", "metabolic_class")
   for (request in recipes) {
     thermal <- request$variant %in% c("binzer2016", "temperature_allometry")
@@ -94,7 +107,7 @@ resolve_ecology <- function(spec, properties, records) {
       end_abort(sprintf("%s requires temperature.", request$id), "end_missing_component",
                 id = request$id, missing = "temperature", path = paths[[request$id]])
     }
-    required <- if (thermal || is_node_allometry(request)) traits else if (
+    required <- if (thermal || is_node_allometry(request) || request$id %in% layer_ids) traits else if (
       request$id == "classic_response" ||
       (request$id %in% c("attack_rate", "handling_time") && request$variant == "miele2019")
     ) "body_mass" else character()
@@ -155,6 +168,7 @@ resolve_ecology <- function(spec, properties, records) {
   }
   properties <- ecology_properties(properties, parameters, competition_mask)
   properties <- structural_properties(properties)
+  layers <- realise_layer_data(recipes, paths, adjacency)
   plan <- NULL
   present <- component_families(names(paths))
   if (all(simulation_requirements(present) %in% present)) {
@@ -162,11 +176,12 @@ resolve_ecology <- function(spec, properties, records) {
     response <- laws[law_families[laws] == "functional_response"]
     growth <- laws[law_families[laws] == "producer_growth"]
     plan <- make_biomass_plan(adjacency, parameters, response, growth, nutrient_names)
+    plan$layers <- Filter(function(layer) layer$active, layers)
   }
   records <- list(recipes = recipes, paths = paths, origins = origins,
                   declared_paths = vapply(records$entries, `[[`, character(1), "path"))
   list(parameters = parameters, properties = properties, paths = paths, records = records,
-       plan = plan, nutrient_links = nutrients$nutrient_links)
+       plan = plan, nutrient_links = nutrients$nutrient_links, layers = layers)
 }
 
 is_node_allometry <- function(bp) {

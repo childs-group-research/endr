@@ -43,7 +43,8 @@ build_model <- function(spec, seed = NULL) {
   structure(list(recipe = spec, sampled_food_web = !is.null(sampled_web),
                  providers = resolved$paths, records = resolved$records,
                  properties = resolved$properties, parameters = resolved$parameters,
-                 nutrient_links = resolved$nutrient_links, plan = resolved$plan), class = "end_model")
+                 nutrient_links = resolved$nutrient_links, layers = resolved$layers,
+                 plan = resolved$plan), class = "end_model")
 }
 
 is_random_web <- function(bp) {

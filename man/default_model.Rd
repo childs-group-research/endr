@@ -19,6 +19,9 @@ Nutrient inputs select nutrient-limited growth. A \code{\link[=temperature]{temp
 selects classic feeding and the Binzer rates for automatically supplied
 growth, carrying capacity (for logistic growth), metabolism, attack and
 handling. Explicit component recipes retain their supplied values.
+A full non-trophic layer selects classic feeding and requires logistic
+growth in a runnable model. Individual layer parameters can be inspected
+independently of an active layer.
 }
 \examples{
 m <- build_model(default_model(food_web(data.frame(consumer = "grazer", resource = "alga"))))

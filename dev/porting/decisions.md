@@ -2,7 +2,7 @@
 
 ## Agreed scope
 
-- The R package implements the public ecological behaviours of the [pinned Julia release](../../upstream/PROVENANCE.md). This includes its supported combinations of growth, feeding and non-trophic layers. Each full non-trophic layer requires classic feeding and logistic producer growth. [Model guide](../guide/ecological-dynamics-guide.qmd)
+- The R package implements the public ecological behaviours of the [pinned Julia release](../../upstream/PROVENANCE.md). This includes its supported combinations of growth, feeding and non-trophic layers. In a runnable model each full non-trophic layer is compatible with classic feeding and logistic producer growth. A manual model can hold a layer and its required traits and data before either law is supplied. [Model guide](../guide/ecological-dynamics-guide.qmd)
 - R users will assemble model specifications from component constructors through native `|>` or an overloaded `+`. Equivalent specifications should build the same model. [R API proposal](../design/r-api-proposal.md)
 - R solvers drive the simulations. Normal installation, tests and package checks use R. Julia serves as a development reference when producing expected results. [Reference cases](../reference/README.md)
 

@@ -99,6 +99,6 @@ components <- function(x) {
   }
   ids <- as.character(ids)
   variants <- vapply(blueprints, `[[`, character(1), "variant", USE.NAMES = FALSE)
-  data.frame(id = ids, family = component_slots(ids), variant = variants,
+  data.frame(id = ids, family = component_family(ids), variant = variants,
              origin = origins, path = paths)
 }
