@@ -44,7 +44,12 @@ model_recipe <- function(model, freeze_random = TRUE) {
       !is.null(dim(freeze_random)) || is.na(freeze_random)) {
     end_abort("freeze_random must be TRUE or FALSE.")
   }
-  model[["recipe"]]
+  spec <- model[["recipe"]]
+  if (freeze_random && isTRUE(model[["sampled_food_web"]])) {
+    sampled <- vapply(spec$roots, is_random_web, logical(1))
+    spec$roots[sampled] <- list(food_web(model$trophic$matrix))
+  }
+  spec
 }
 
 #' @export

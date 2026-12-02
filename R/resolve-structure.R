@@ -43,9 +43,10 @@ add_implied_structure <- function(records, bp, paths) {
   records
 }
 
-resolve_structure <- function(records) {
+resolve_structure <- function(records, sampled_web = NULL) {
   declared_species <- records$recipes[["species"]]
   declared_web <- records$recipes[["food_web"]]
+  if (!is.null(sampled_web)) declared_web <- sampled_web
   webs <- candidates <- list()
   trophic_weights <- c("efficiency", "consumers_preferences")
 
@@ -54,6 +55,7 @@ resolve_structure <- function(records) {
     explicit_web <- bp$id == "food_web"
     measured_web <- bp$id %in% trophic_weights && bp$variant %in% c("matrix", "edges")
     if (explicit_web || measured_web) {
+      if (explicit_web && !is.null(sampled_web)) bp <- sampled_web
       web <- if (explicit_web) bp else weighted_web(bp)
       index <- web_index_candidate(web)
       provider_path <- if (explicit_web) entry$path else paste0(entry$path, ".food_web")

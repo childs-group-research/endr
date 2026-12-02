@@ -7,8 +7,9 @@
 #' A specification may also be empty or contain only species.
 #'
 #' @param spec A specification from [model_spec()] or [default_model()].
-#' @param seed An optional integer seed. Building a named web is deterministic
-#'   and leaves the R random-number stream unchanged.
+#' @param seed An optional integer seed for sampling a random topology.
+#'   A seeded build restores the caller's random-number stream on return,
+#'   including after a failed draw. An unseeded draw advances that stream.
 #' @return An `end_model`. Inspect the ordered labels with `model$species$names`
 #'   and the labelled sparse logical adjacency with `model$trophic$matrix`.
 #' @seealso [has_component()], [check_model()]
@@ -24,15 +25,30 @@ build_model <- function(spec, seed = NULL) {
   }
 
   records <- collect_recipes(spec$roots)
-  layout <- resolve_structure(records)
+  web_entries <- Filter(function(entry) entry$blueprint$id == "food_web", records$entries)
+  sampled_web <- NULL
+  if (any(vapply(web_entries, function(entry) is_random_web(entry$blueprint), logical(1)))) {
+    # Compare requests before drawing so equivalent paths share one sample
+    # and conflicting requests consume no random numbers.
+    validate_declarations(web_entries, NULL)
+    if (!is.null(seed)) withr::local_seed(as.integer(seed))
+    draw <- sample_random_web(records$recipes$food_web, records$paths$food_web[1L])
+    sampled_web <- food_web_recipe(draw)
+  }
+  layout <- resolve_structure(records, sampled_web)
   validate_declarations(records$entries, layout$properties$species$names)
   if (spec$policy == "default" && is.null(layout$web)) {
     end_abort("A default model needs a food web.", "end_missing_component", missing = "food_web")
   }
   resolved <- resolve_ecology(spec, layout$properties, layout$records)
-  structure(list(recipe = spec, providers = resolved$paths, records = resolved$records,
+  structure(list(recipe = spec, sampled_food_web = !is.null(sampled_web),
+                 providers = resolved$paths, records = resolved$records,
                  properties = resolved$properties, parameters = resolved$parameters,
                  plan = resolved$plan), class = "end_model")
+}
+
+is_random_web <- function(bp) {
+  bp$id == "food_web" && bp$variant %in% c("niche", "cascade")
 }
 
 #' Check for a component

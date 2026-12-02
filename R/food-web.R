@@ -40,6 +40,24 @@ species_recipe <- function(x) {
 #' consumer and then the resource of each row. Supply [species()] to set an
 #' explicit order, include isolates or build a web with an empty edge table.
 #'
+#' For a generated web, supply `"niche"` or `"cascade"` as `x` and a
+#' positive whole-number `n_species`. Set a target `connectance` (the number
+#' of directed links divided by `n_species^2`). Niche also accepts a target
+#' `n_links` in place of connectance. The default absolute tolerance is 10%
+#' of the target, rounded to a whole number for a link count. Set
+#' `tol_connectance` or `tol_links` to change the tolerance in the target's
+#' units. Niche connectance must be below 0.5. Cascade connectance can be at
+#' most `(n_species - 1) / (2 * n_species)`.
+#'
+#' The constrained generators currently support positive targets of at least
+#' `n_species - 1` links, or the equivalent connectance. The build tries up
+#' to `max_iterations` draws (default 100000). Set `reject_cycles = TRUE`
+#' to reject directed cycles and self-links. Set `reject_if_disconnected = FALSE`
+#' to allow disconnected webs. The defaults allow cycles and require
+#' connectivity when treating links as undirected. A generator recipe draws
+#' its web in [build_model()]. See [niche_model()] and [cascade_model()] for
+#' one unconstrained draw.
+#'
 #' @param ... A square logical or binary numeric matrix (base or sparse), a
 #'   data frame with columns `consumer` and `resource`, or a named adjacency
 #'   list such as `list(fox = "vole", vole = "grass", moss = character())`.
@@ -48,7 +66,9 @@ species_recipe <- function(x) {
 #'   uses positional order. Data frame endpoints may be labels or positive
 #'   whole-number indices. Use one type throughout a table. Factor columns
 #'   use their displayed labels. Each pair occurs once. Additional columns
-#'   are ignored. Optionally pass a specification as the first unnamed argument.
+#'   are ignored. For a generated web, supply a generator name and its target
+#'   and constraints as described above. Optionally pass a specification as
+#'   the first unnamed argument.
 #' @return A food-web blueprint, or an updated specification when called with a
 #'   specification.
 #' @examples
@@ -63,7 +83,22 @@ food_web <- function(...) {
   component_call(food_web_recipe, list(...))
 }
 
-food_web_recipe <- function(x) {
+food_web_recipe <- function(x, n_species = NULL, connectance = NULL, n_links = NULL,
+                            tol_connectance = NULL, tol_links = NULL, reject_cycles = FALSE,
+                            reject_if_disconnected = TRUE, max_iterations = 100000L) {
+  if (is.character(x) && is.null(dim(x))) {
+    if (length(x) != 1L || is.na(x) || !x %in% c("niche", "cascade")) {
+      end_abort("Use either niche or cascade as the food-web generator.", id = "food_web")
+    }
+    return(random_web_recipe(as.vector(x), n_species, connectance, n_links,
+                             tol_connectance, tol_links, reject_cycles,
+                             reject_if_disconnected, max_iterations))
+  }
+  if (!missing(n_species) || !missing(connectance) || !missing(n_links) ||
+      !missing(tol_connectance) || !missing(tol_links) || !missing(reject_cycles) ||
+      !missing(reject_if_disconnected) || !missing(max_iterations)) {
+    end_abort("Generator options require a niche or cascade food web.", id = "food_web")
+  }
   if (is.matrix(x) || inherits(x, "Matrix")) {
     return(new_blueprint("food_web", "matrix", binary_web_matrix(x)))
   }

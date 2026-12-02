@@ -15,7 +15,9 @@ same species. Each axis is aligned independently. An unlabelled matrix
 uses positional order. Data frame endpoints may be labels or positive
 whole-number indices. Use one type throughout a table. Factor columns
 use their displayed labels. Each pair occurs once. Additional columns
-are ignored. Optionally pass a specification as the first unnamed argument.}
+are ignored. For a generated web, supply a generator name and its target
+and constraints as described above. Optionally pass a specification as
+the first unnamed argument.}
 }
 \value{
 A food-web blueprint, or an updated specification when called with a
@@ -27,6 +29,25 @@ at row \code{i}, column \code{j} means species \code{i} consumes species \code{j
 are inferred from links, labels appear in first-encounter order, visiting the
 consumer and then the resource of each row. Supply \code{\link[=species]{species()}} to set an
 explicit order, include isolates or build a web with an empty edge table.
+}
+\details{
+For a generated web, supply \code{"niche"} or \code{"cascade"} as \code{x} and a
+positive whole-number \code{n_species}. Set a target \code{connectance} (the number
+of directed links divided by \code{n_species^2}). Niche also accepts a target
+\code{n_links} in place of connectance. The default absolute tolerance is 10\%
+of the target, rounded to a whole number for a link count. Set
+\code{tol_connectance} or \code{tol_links} to change the tolerance in the target's
+units. Niche connectance must be below 0.5. Cascade connectance can be at
+most \code{(n_species - 1) / (2 * n_species)}.
+
+The constrained generators currently support positive targets of at least
+\code{n_species - 1} links, or the equivalent connectance. The build tries up
+to \code{max_iterations} draws (default 100000). Set \code{reject_cycles = TRUE}
+to reject directed cycles and self-links. Set \code{reject_if_disconnected = FALSE}
+to allow disconnected webs. The defaults allow cycles and require
+connectivity when treating links as undirected. A generator recipe draws
+its web in \code{\link[=build_model]{build_model()}}. See \code{\link[=niche_model]{niche_model()}} and \code{\link[=cascade_model]{cascade_model()}} for
+one unconstrained draw.
 }
 \examples{
 links <- data.frame(consumer = "grazer", resource = "alga")

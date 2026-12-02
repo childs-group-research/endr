@@ -9,8 +9,9 @@ build_model(spec, seed = NULL)
 \arguments{
 \item{spec}{A specification from \code{\link[=model_spec]{model_spec()}} or \code{\link[=default_model]{default_model()}}.}
 
-\item{seed}{An optional integer seed. Building a named web is deterministic
-and leaves the R random-number stream unchanged.}
+\item{seed}{An optional integer seed for sampling a random topology.
+A seeded build restores the caller's random-number stream on return,
+including after a failed draw. An unseeded draw advances that stream.}
 }
 \value{
 An \code{end_model}. Inspect the ordered labels with \code{model$species$names}

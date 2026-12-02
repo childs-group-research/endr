@@ -33,7 +33,7 @@ component_catalog <- function(id = NULL) {
   }
 
   add("species", c("count", "names"))
-  add("food_web", c("matrix", "edges"), "species", can_imply = "species")
+  add("food_web", c("matrix", "edges", "niche", "cascade"), "species", can_imply = "species")
   add("body_mass", "scalar", "species")
   add("body_mass", c("vector", "map"), "species", can_imply = "species")
   add("body_mass", "z", c("species", "food_web"))
