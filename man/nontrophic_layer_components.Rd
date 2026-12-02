@@ -58,6 +58,13 @@ A full layer can embed its components or refer to independent declarations.
 Supply an explicit \code{NULL} for a field to get that component from a separate
 declaration. The automatic model selects classic feeding and logistic
 growth when given a full layer, including a layer with zero links.
+
+Facilitation adjusts the recipient producer's intrinsic growth rate before
+logistic crowding. Competition adjusts net production after metabolic losses
+and before predation and background mortality. The default competition
+function reduces positive net production to a minimum of zero and leaves
+negative net production unchanged. Custom functions receive the original
+quantity and the intensity-weighted sum of incoming actor biomasses.
 }
 \examples{
 web <- food_web(list(snail = "kelp", urchin = c("kelp", "eelgrass")))

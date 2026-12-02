@@ -31,8 +31,8 @@ make_biomass_plan <- function(adjacency, parameters, response, growth = "logisti
 }
 
 check_biomass_plan <- function(plan) {
-  if (length(plan$layers)) {
-    end_abort("Simulation with non-trophic layer effects is not yet implemented.")
+  if (any(c("interference", "refuge") %in% names(plan$layers))) {
+    end_abort("Simulation with interference or refuge feeding effects is not yet implemented.")
   }
   p <- plan$parameters
   if (plan$growth == "nutrient_intake") {
@@ -83,10 +83,20 @@ biomass_fluxes <- function(state, plan) {
     }
     production[producers] <- p$growth_rate[producers] * biomass[producers] * limitation
   } else {
-    # Consumers and zero-rate producers have zero production even at K = 0.
-    growing <- producers[p$growth_rate[producers] > 0]
+    rates <- p$growth_rate
+    if (!is.null(plan$layers$facilitation)) {
+      rates[producers] <- layer_effect(plan$layers$facilitation, "facilitation",
+                                       rates[producers], producers, biomass)
+    }
+    # A custom facilitation function may change a zero intrinsic rate.
+    # A producer whose effective rate remains zero needs no capacity divisor.
+    growing <- producers[rates[producers] != 0]
+    if (!is.null(plan$layers$facilitation) && any(p$carrying_capacity[growing] <= 0)) {
+      end_abort("A nonzero facilitated growth rate requires positive carrying capacity.",
+                id = "carrying_capacity")
+    }
     crowding <- as.numeric(p$producers_competition %*% biomass)
-    production[growing] <- p$growth_rate[growing] * biomass[growing] *
+    production[growing] <- rates[growing] * biomass[growing] *
       (1 - crowding[growing] / p$carrying_capacity[growing])
   }
 
@@ -120,7 +130,12 @@ biomass_fluxes <- function(state, plan) {
   names(gain) <- names(loss) <- plan$labels
   metabolism <- biomass * p$metabolism
   mortality <- biomass * p$mortality
-  derivative <- production + gain - metabolism - loss - mortality
+  net_production <- production + gain - metabolism
+  if (!is.null(plan$layers$competition)) {
+    net_production[producers] <- layer_effect(plan$layers$competition, "competition",
+                                              net_production[producers], producers, biomass)
+  }
+  derivative <- net_production - loss - mortality
   flux <- list(production = production, gain = gain, loss = loss, metabolism = metabolism,
                mortality = mortality, derivative = derivative)
   if (plan$growth == "nutrient_intake") {

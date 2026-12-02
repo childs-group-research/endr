@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Simulate facilitation of producer growth and competition for space, separately or together. Each layer accepts its default effect or a custom scalar function.
 * Bundle layers with `nontrophic_layers()`. Compare the possible and realised links for each layer with `potential_links()` and `layer_links()`. Rows are actors and columns are recipients.
 * Assemble non-trophic layers for competition, facilitation, interference and refuge. Full layers select classic feeding under the default policy. Individual layer inputs can also be supplied independently.
 * Set environmental temperature in kelvin with `temperature()`. Growth, carrying capacity, metabolism, attack and handling can use the Binzer 2016 presets or custom temperature-dependent allometry.

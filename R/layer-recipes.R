@@ -11,6 +11,13 @@
 #' declaration. The automatic model selects classic feeding and logistic
 #' growth when given a full layer, including a layer with zero links.
 #'
+#' Facilitation adjusts the recipient producer's intrinsic growth rate before
+#' logistic crowding. Competition adjusts net production after metabolic losses
+#' and before predation and background mortality. The default competition
+#' function reduces positive net production to a minimum of zero and leaves
+#' negative net production unchanged. Custom functions receive the original
+#' quantity and the intensity-weighted sum of incoming actor biomasses.
+#'
 #' @param ... For a full layer, supply `topology` as an actor-by-recipient
 #'   binary matrix, a named adjacency list, a table of `from` and `to`
 #'   endpoints, or a matching topology blueprint. For a separate component,
