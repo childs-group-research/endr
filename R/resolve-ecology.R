@@ -169,6 +169,7 @@ resolve_ecology <- function(spec, properties, records) {
   properties <- ecology_properties(properties, parameters, competition_mask)
   properties <- structural_properties(properties)
   layers <- realise_layer_data(recipes, paths, adjacency)
+  properties <- layer_properties(properties, layers)
   plan <- NULL
   present <- component_families(names(paths))
   if (all(simulation_requirements(present) %in% present)) {

@@ -72,3 +72,33 @@ realise_layer_data <- function(recipes, paths, adjacency) {
   }
   result
 }
+
+layer_link_group <- function(links) {
+  structure(list(matrix = links, number = Matrix::nnzero(links)), class = "end_property_group")
+}
+
+layer_properties <- function(properties, layers) {
+  adjacency <- properties[["trophic"]][["matrix"]]
+  for (layer in layer_names) {
+    data <- layers[[layer]]
+    group <- list()
+    if (!is.null(adjacency)) {
+      # These keys make the paths enumerable without constructing the mask.
+      # Keep only immutable inputs so the descriptor survives an RDS round trip.
+      group$potential_links <- structure(list(matrix = NULL, number = NULL),
+                                         class = c("end_potential_links", "end_property_group"),
+                                         adjacency = adjacency, layer = layer)
+    }
+    if (!is.null(data$links)) group$links <- layer_link_group(data$links)
+    if (!is.null(data$intensity)) group$intensity <- data$intensity
+    if (!is.null(data$functional_form)) group$functional_form <- data$functional_form
+    if (length(group)) properties[[layer]] <- structure(group, class = "end_property_group")
+  }
+  properties
+}
+
+materialise_link_group <- function(value) {
+  adjacency <- attr(value, "adjacency", exact = TRUE)
+  layer <- attr(value, "layer", exact = TRUE)
+  layer_link_group(eligible_layer_links(adjacency, layer))
+}

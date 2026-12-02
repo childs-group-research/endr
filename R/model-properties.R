@@ -51,6 +51,7 @@ model_property <- function(model, name) {
   for (i in seq_along(keys)) {
     if (i > 1L && !inherits(group, "end_property_group")) unavailable_property(name)
     if (!keys[[i]] %in% names(group)) unavailable_property(name)
+    if (inherits(group, "end_potential_links")) group <- materialise_link_group(group)
     group <- group[[keys[[i]]]]
   }
   qualify_namespace(group, name)
@@ -59,7 +60,15 @@ model_property <- function(model, name) {
 # Retain the full name on a returned namespace so a missing nested child can
 # report its own provider, even when other children in the group are present.
 qualify_namespace <- function(value, path) {
-  if (inherits(value, "end_property_group")) attr(value, "property_path") <- path
+  if (inherits(value, "end_potential_links")) value <- materialise_link_group(value)
+  if (inherits(value, "end_property_group")) {
+    # A public namespace is an ordinary named group, including when its
+    # children are extracted with [[ or the entire list is passed onward.
+    if (inherits(value[["potential_links"]], "end_potential_links")) {
+      value$potential_links <- materialise_link_group(value[["potential_links"]])
+    }
+    attr(value, "property_path") <- path
+  }
   value
 }
 
@@ -83,10 +92,24 @@ property_providers <- local({
   }
   role_groups <- c("producers", "consumers", "prey", "tops")
   role_keys <- c("mask", "number", "indices", "sparse_index", "dense_index")
+  layers <- unlist(lapply(layer_names, function(layer) {
+    potential <- paste0(layer, ".potential_links")
+    links <- paste0(layer, ".links")
+    topology <- paste0(layer, "_topology")
+    ids <- c(stats::setNames("food_web", layer),
+             children(layer, "potential_links", "food_web"),
+             children(potential, c("matrix", "number"), "food_web"),
+             children(layer, "links", topology), children(links, c("matrix", "number"), topology),
+             children(layer, "intensity", paste0(layer, "_intensity")))
+    if (layer != "interference") {
+      ids <- c(ids, children(layer, "functional_form", paste0(layer, "_functional_form")))
+    }
+    ids
+  }))
   direct <- c("temperature", "body_mass", "metabolic_class", "mortality", "metabolism", "attack_rate", "handling_time",
               "consumption_rate", setdiff(c(ordinary_growth_children, ordinary_feeding_children),
                       c("producers_competition", "consumers_preferences")))
-  c(stats::setNames(direct, direct), species = "species", trophic = "food_web",
+  c(stats::setNames(direct, direct), layers, species = "species", trophic = "food_web",
     children("species", c("names", "number", "index"), "species"),
     nutrients = "nutrient_nodes", children("nutrients", c("names", "number", "index"), "nutrient_nodes"),
     stats::setNames(nutrient_data_ids, sub("^nutrient_", "nutrients.", nutrient_data_ids)),

@@ -80,6 +80,63 @@ layer_functional_form <- function(...) {
   component_call(layer_functional_form_recipe, list(...))
 }
 
+#' Bundle non-trophic layers
+#'
+#' @param ... Full layer blueprints or named lists of arguments for the
+#'   corresponding layer constructors. Use the exact names `competition`,
+#'   `facilitation`, `interference`, and `refuge`. A blueprint can be
+#'   unnamed or named for its own layer. Specify each layer at most once.
+#' @return A component bundle with the layers in input order. With no
+#'   arguments, the bundle is empty.
+#' @seealso [competition_layer()], [facilitation_layer()], [interference_layer()],
+#'   [refuge_layer()], [add_components()]
+#' @examples
+#' web <- food_web(list(snail = "kelp", urchin = c("eelgrass", "kelp")))
+#' layers <- nontrophic_layers(
+#'   facilitation_layer(list(snail = "kelp")),
+#'   refuge = list(topology = list(eelgrass = "kelp"), intensity = 0.25)
+#' )
+#' model <- build_model(default_model(web, layers))
+#' has_component(model, "refuge_layer")
+#' @export
+nontrophic_layers <- function(...) {
+  inputs <- list(...)
+  labels <- names(inputs)
+  if (is.null(labels)) labels <- rep("", length(inputs))
+  roots <- vector("list", length(inputs))
+  for (i in seq_along(inputs)) {
+    value <- inputs[[i]]
+    layer <- labels[[i]]
+    if (is.na(layer) || (nzchar(layer) && !layer %in% layer_names)) {
+      end_abort(sprintf("Unknown layer name at argument %d.", i))
+    }
+    if (inherits(value, "end_blueprint")) {
+      if (!value$id %in% layer_ids) end_abort("Supply a full non-trophic layer blueprint.", id = value$id)
+      if (nzchar(layer) && value$id != paste0(layer, "_layer")) {
+        end_abort(sprintf("The %s argument received a %s blueprint.", layer, value$id), id = value$id)
+      }
+      roots[[i]] <- value
+    } else {
+      if (!nzchar(layer) || !is.list(value) || is.object(value) || !is.null(dim(value))) {
+        end_abort("Supply a full layer blueprint or a layer name with a named list of settings.")
+      }
+      id <- paste0(layer, "_layer")
+      make <- get(id, envir = environment(nontrophic_layers), inherits = FALSE)
+      fields <- names(value)
+      allowed <- c("topology", setdiff(names(formals(make)), "..."))
+      if (length(value) && (is.null(fields) || anyNA(fields) || anyDuplicated(fields) ||
+                            any(!fields %in% allowed))) {
+        end_abort(sprintf("Supply each %s setting once using its exact name.", layer), id = id)
+      }
+      roots[[i]] <- do.call(make, value, quote = TRUE)
+    }
+  }
+  ids <- vapply(roots, `[[`, character(1), "id")
+  repeated <- anyDuplicated(ids)
+  if (repeated) end_abort(sprintf("Repeated layer: %s.", ids[[repeated]]), id = ids[[repeated]])
+  structure(list(roots = roots), class = c("end_bundle", "end_composable"))
+}
+
 check_layer_name <- function(layer) {
   if (!is.character(layer) || length(layer) != 1L || !is.null(attributes(layer)) ||
       is.na(layer) || !layer %in% layer_names) {
