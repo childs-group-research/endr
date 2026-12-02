@@ -48,7 +48,7 @@ resolve_structure <- function(records, sampled_web = NULL) {
   declared_web <- records$recipes[["food_web"]]
   if (!is.null(sampled_web)) declared_web <- sampled_web
   webs <- candidates <- list()
-  trophic_weights <- c("efficiency", "consumers_preferences")
+  trophic_weights <- c("efficiency", "consumers_preferences", "attack_rate", "handling_time")
 
   for (entry in records$entries) {
     bp <- entry$blueprint

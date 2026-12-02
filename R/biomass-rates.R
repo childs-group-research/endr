@@ -11,12 +11,18 @@ make_biomass_plan <- function(adjacency, parameters, response) {
                          x = rep(1, length(indices)), dims = c(n, length(indices)))
   }
 
-  list(labels = rownames(adjacency), response = response, parameters = parameters,
-       producer = which(Matrix::rowSums(adjacency) == 0),
-       consumer = consumer, resource = resource,
-       by_consumer = incidence(consumer), by_resource = incidence(resource),
-       preference = as.numeric(parameters$consumers_preferences[coordinates]),
-       efficiency = as.numeric(parameters$efficiency[coordinates]))
+  plan <- list(labels = rownames(adjacency), response = response, parameters = parameters,
+               producer = which(Matrix::rowSums(adjacency) == 0),
+               consumer = consumer, resource = resource,
+               by_consumer = incidence(consumer), by_resource = incidence(resource),
+               preference = as.numeric(parameters$consumers_preferences[coordinates]),
+               efficiency = as.numeric(parameters$efficiency[coordinates]))
+  if (response == "classic_response") {
+    plan$attack_rate <- as.numeric(parameters$attack_rate[coordinates])
+    plan$handling_time <- as.numeric(parameters$handling_time[coordinates])
+    plan$consumer_mass <- as.numeric(parameters$body_mass[consumer])
+  }
+  plan
 }
 
 check_biomass_plan <- function(plan) {
@@ -26,7 +32,14 @@ check_biomass_plan <- function(plan) {
     end_abort("Logistic growth requires positive carrying capacity for each growing producer.",
               id = "carrying_capacity")
   }
-  if (plan$response == "bioenergetic_response") {
+  if (plan$response == "classic_response") {
+    invalid <- unique(plan$consumer[plan$consumer_mass <= 0])
+    if (length(invalid)) {
+      labels <- plan$labels[invalid]
+      end_abort(sprintf("Classic feeding requires positive body mass for consumers: %s.",
+                        paste(labels, collapse = ", ")), id = "body_mass", species = labels)
+    }
+  } else if (plan$response == "bioenergetic_response") {
     if (any(plan$efficiency <= 0)) {
       end_abort("Bioenergetic feeding requires positive efficiency on every feeding link.",
                 id = "efficiency")
@@ -54,12 +67,20 @@ biomass_fluxes <- function(state, plan) {
 
   i <- plan$consumer
   weighted_prey <- plan$preference * abs(biomass[plan$resource])^p$hill_exponent
-  total_prey <- as.numeric(plan$by_consumer %*% weighted_prey)
-  denominator <- p$half_saturation_density^p$hill_exponent *
-    (1 + p$intraspecific_interference * biomass) + total_prey
-  response <- weighted_prey / denominator[i]
-  link_gain <- biomass[i] * p$metabolism[i] * p$maximum_consumption[i] * response
-  link_loss <- link_gain / plan$efficiency
+  interference <- 1 + p$intraspecific_interference * biomass
+  if (plan$response == "classic_response") {
+    attacks <- plan$attack_rate * weighted_prey
+    handling <- as.numeric(plan$by_consumer %*% (plan$handling_time * attacks))
+    response <- attacks / (plan$consumer_mass * (interference[i] + handling[i]))
+    link_loss <- biomass[i] * response
+    link_gain <- plan$efficiency * link_loss
+  } else {
+    total_prey <- as.numeric(plan$by_consumer %*% weighted_prey)
+    denominator <- p$half_saturation_density^p$hill_exponent * interference + total_prey
+    response <- weighted_prey / denominator[i]
+    link_gain <- biomass[i] * p$metabolism[i] * p$maximum_consumption[i] * response
+    link_loss <- link_gain / plan$efficiency
+  }
 
   gain <- as.numeric(plan$by_consumer %*% link_gain)
   loss <- as.numeric(plan$by_resource %*% link_loss)

@@ -26,6 +26,16 @@ recipe_key <- function(bp, labels) {
 
 validate_declarations <- function(entries, labels) {
   ids <- vapply(entries, function(entry) entry$blueprint$id, character(1))
+  laws <- intersect(ids, names(law_families))
+  families <- component_slots(laws)
+  if (anyDuplicated(families)) {
+    family <- families[anyDuplicated(families)]
+    alternatives <- laws[families == family][1:2]
+    paths <- vapply(entries[match(alternatives, ids)], `[[`, character(1), "path")
+    end_abort(sprintf("%s at %s and %s at %s both supply %s.", alternatives[1L],
+                      paths[1L], alternatives[2L], paths[2L], family),
+              "end_component_conflict", id = alternatives, path = paths)
+  }
   for (id in unique(ids[duplicated(ids)])) {
     group <- entries[ids == id]
     first <- group[[1L]]

@@ -1,5 +1,8 @@
 component_children <- list(logistic_growth = ordinary_growth_children,
-                           bioenergetic_response = ordinary_feeding_children)
+                           bioenergetic_response = ordinary_feeding_children,
+                           classic_response = c("body_mass", "efficiency", "hill_exponent",
+                                                "consumers_preferences", "intraspecific_interference",
+                                                "handling_time", "attack_rate"))
 
 # Collect explicit and embedded declarations in input order before selecting
 # defaults. Keep every provider path even when two equal recipes share a slot.
@@ -35,7 +38,7 @@ resolve_ecology <- function(spec, properties, records) {
   if (spec$policy == "default") {
     parents <- list(logistic_growth(), bioenergetic_response())
     for (parent in parents) {
-      if (parent$id %in% names(recipes)) next
+      if (component_slots(parent$id) %in% component_slots(names(recipes))) next
       parent_path <- paste0("default.", parent$id)
       install(parent, parent_path, "default")
       for (child in parent$value) {
@@ -47,27 +50,29 @@ resolve_ecology <- function(spec, properties, records) {
     if (is.null(recipes$metabolism)) install(metabolism("miele2019"), "default.metabolism", "default")
     if (is.null(recipes$mortality)) install(mortality(0), "default.mortality", "default")
   }
+  adjacency <- properties$trophic$matrix
+  labels <- properties$species$names
+  data_ids <- setdiff(names(recipes), c("species", "food_web", names(component_children)))
+  traits <- c("body_mass", "metabolic_class")
+  for (request in recipes) {
+    required <- if (is_node_allometry(request)) traits else if (
+      request$id == "classic_response" ||
+      (request$id %in% c("attack_rate", "handling_time") && request$variant == "miele2019")
+    ) "body_mass" else character()
+    for (id in setdiff(required, names(recipes))) {
+      if (spec$policy == "manual") {
+        end_abort(sprintf("%s requires %s.", request$id, id), "end_missing_component",
+                  id = request$id, missing = id, path = paths[[request$id]])
+      }
+      hook <- if (id == "body_mass") body_mass(z = 10) else metabolic_class("all_invertebrates")
+      install(hook, paste0("hook.", id), "hook")
+    }
+  }
   for (parent in intersect(names(recipes), names(component_children))) {
     missing_ids <- setdiff(component_children[[parent]], names(recipes))
     if (length(missing_ids)) {
       end_abort(sprintf("%s requires %s.", parent, paste(missing_ids, collapse = ", ")),
                 "end_missing_component", id = parent, missing = missing_ids, path = paths[[parent]])
-    }
-  }
-  adjacency <- properties$trophic$matrix
-  labels <- properties$species$names
-  data_ids <- setdiff(names(recipes), c("species", "food_web", names(component_children)))
-  scaled <- vapply(recipes[data_ids], is_node_allometry, logical(1))
-  traits <- c("body_mass", "metabolic_class")
-  if (any(scaled)) {
-    provider <- names(scaled)[which(scaled)[1L]]
-    for (id in setdiff(traits, names(recipes))) {
-      if (spec$policy == "manual") {
-        end_abort(sprintf("%s allometry requires %s.", provider, id), "end_missing_component",
-                  id = provider, missing = id, path = paths[[provider]])
-      }
-      hook <- if (id == "body_mass") body_mass(z = 10) else metabolic_class("all_invertebrates")
-      install(hook, paste0("hook.", id), "hook")
     }
   }
   parameters <- list()
@@ -87,6 +92,8 @@ resolve_ecology <- function(spec, properties, records) {
       competition <- realise_producer_competition(bp, adjacency, path)
       parameters[[id]] <- competition$matrix
       competition_mask <- competition$mask
+    } else if (id %in% c("attack_rate", "handling_time")) {
+      parameters[[id]] <- realise_classic_coefficient(bp, adjacency, parameters$body_mass, path)
     } else if (is_node_allometry(bp)) {
       parameters[[id]] <- realise_node_allometry(bp, parameters$body_mass, parameters$metabolic_class, path)
     } else {
@@ -98,7 +105,8 @@ resolve_ecology <- function(spec, properties, records) {
   plan <- NULL
   present <- component_families(names(paths))
   if (all(simulation_requirements %in% present)) {
-    plan <- make_biomass_plan(adjacency, parameters, "bioenergetic_response")
+    responses <- names(law_families)[law_families == "functional_response"]
+    plan <- make_biomass_plan(adjacency, parameters, intersect(responses, names(recipes)))
   }
   records <- list(recipes = recipes, paths = paths, origins = origins,
                   declared_paths = vapply(records$entries, `[[`, character(1), "path"))

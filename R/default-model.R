@@ -20,7 +20,8 @@ ordinary_feeding_children <- c("efficiency", "maximum_consumption", "hill_expone
                                "consumers_preferences", "intraspecific_interference",
                                "half_saturation_density")
 
-law_families <- c(logistic_growth = "producer_growth", bioenergetic_response = "functional_response")
+law_families <- c(logistic_growth = "producer_growth", bioenergetic_response = "functional_response",
+                  classic_response = "functional_response")
 
 component_slots <- function(ids) {
   family <- ids

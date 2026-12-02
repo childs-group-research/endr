@@ -53,11 +53,12 @@ component_catalog <- function(id = NULL) {
     }
   }
 
-  for (weight in c("efficiency", "consumers_preferences")) {
+  for (weight in c("efficiency", "consumers_preferences", "attack_rate", "handling_time")) {
     add(weight, "scalar", "food_web")
     add(weight, c("matrix", "edges"), "food_web", can_imply = "food_web")
-    preset <- if (weight == "efficiency") "miele2019" else "homogeneous"
-    add(weight, preset, "food_web")
+    preset <- if (weight == "consumers_preferences") "homogeneous" else "miele2019"
+    requirements <- c("food_web", if (weight %in% c("attack_rate", "handling_time")) "body_mass")
+    add(weight, preset, requirements)
   }
   add("producers_competition", c("scalar", "matrix", "edges", "diagonal"), "food_web")
 

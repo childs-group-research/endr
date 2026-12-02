@@ -83,7 +83,7 @@ property_providers <- local({
   }
   role_groups <- c("producers", "consumers", "prey", "tops")
   role_keys <- c("mask", "number", "indices", "sparse_index", "dense_index")
-  direct <- c("body_mass", "metabolic_class", "mortality", "metabolism",
+  direct <- c("body_mass", "metabolic_class", "mortality", "metabolism", "attack_rate", "handling_time",
               setdiff(c(ordinary_growth_children, ordinary_feeding_children),
                       c("producers_competition", "consumers_preferences")))
   c(stats::setNames(direct, direct), species = "species", trophic = "food_web",
