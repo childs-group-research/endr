@@ -40,6 +40,7 @@ test_that("both solvers report species then nutrients in their original model or
 
 test_that("matrix selectors retain dimensions and follow the requested order", {
   run <- simulate_model(state_order_spec(), initial = c(7, 3, 9), times = 0:2, nutrients = c(4, 8))
+  expect_identical(biomass_matrix(run, I(1L)), biomass_matrix(run)[, "reed", drop = FALSE])
   views <- list(species = biomass_matrix, nutrients = nutrient_matrix)
   for (extract in views) {
     full <- extract(run)

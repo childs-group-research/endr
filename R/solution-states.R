@@ -61,8 +61,8 @@ solution_matrix <- function(x, field, select) {
     values <- x[["biomass"]][, integer(), drop = FALSE]
   }
   if (is.null(select)) return(values)
-  if ((!is.character(select) && !is.numeric(select)) || is.object(select) ||
-      !is.null(dim(select)) || anyNA(select) || anyDuplicated(select)) {
+  if ((!is.character(select) && !is.numeric(select)) || !is.null(dim(select)) ||
+      anyNA(select) || anyDuplicated(select)) {
     end_abort(sprintf("Select %s columns with a vector of unique labels or indices.", field))
   }
   if (is.character(select)) {
