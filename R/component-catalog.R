@@ -1,0 +1,74 @@
+#' Inspect supported component recipes and their dependencies
+#'
+#' The catalogue includes variants that a default model can supply through
+#' hooks, such as body mass inferred from trophic levels. Requirements include
+#' providers needed to calculate a preset. An implication can supply a missing
+#' provider when the input contains enough structural information. An embedded
+#' child is a recipe owned by a composite.
+#'
+#' @param id An exact component or family ID, or `NULL` for the full catalogue.
+#' @return A data frame with one row per supported component and variant.
+#'   `id`, `family`, and `variant` are character columns. `requires`,
+#'   `can_imply`, `can_embed`, and `conflicts` are list-columns of component
+#'   IDs. An empty character vector means the relationship has no targets.
+#'   Conflicts identify incompatible providers among the supported components.
+#' @examples
+#' component_catalog("growth_rate")
+#' component_catalog("functional_response")
+#' @export
+component_catalog <- function(id = NULL) {
+  if (!is.null(id) && (!is.character(id) || length(id) != 1L ||
+      !is.null(dim(id)) || is.na(id) || !nzchar(id))) {
+    end_abort("Supply an exact component or family ID.", id = id)
+  }
+  rows <- list()
+  add <- function(id, variants, requires = character(), can_imply = character(),
+                  can_embed = character(), conflicts = character()) {
+    block <- data.frame(id = id, family = component_slots(id), variant = variants)
+    block$requires <- rep(list(requires), length(variants))
+    block$can_imply <- rep(list(can_imply), length(variants))
+    block$can_embed <- rep(list(can_embed), length(variants))
+    block$conflicts <- rep(list(conflicts), length(variants))
+    rows[[length(rows) + 1L]] <<- block
+  }
+
+  add("species", c("count", "names"))
+  add("food_web", c("matrix", "edges"), "species", can_imply = "species")
+  add("body_mass", "z", c("species", "food_web"))
+  add("metabolic_class", "all_invertebrates", "food_web")
+  add("hill_exponent", "scalar")
+
+  for (rate in c("growth_rate", "metabolism", "mortality", "maximum_consumption",
+                 "carrying_capacity", "half_saturation_density", "intraspecific_interference")) {
+    all_species <- rate %in% c("metabolism", "mortality")
+    structure_id <- if (all_species) "species" else "food_web"
+    add(rate, "scalar", structure_id)
+    add(rate, "vector", structure_id, can_imply = "species")
+    add(rate, "map", structure_id, can_imply = if (all_species) "species" else character())
+    if (rate %in% c("growth_rate", "metabolism", "mortality", "maximum_consumption")) {
+      add(rate, "miele2019", c(structure_id, "body_mass", "metabolic_class"))
+    }
+  }
+
+  for (weight in c("efficiency", "consumers_preferences")) {
+    add(weight, "scalar", "food_web")
+    add(weight, c("matrix", "edges"), "food_web", can_imply = "food_web")
+    preset <- if (weight == "efficiency") "miele2019" else "homogeneous"
+    add(weight, preset, "food_web")
+  }
+  add("producers_competition", c("scalar", "diagonal"), "food_web")
+
+  for (law in names(component_children)) {
+    children <- component_children[[law]]
+    alternatives <- names(law_families)[law_families == component_slots(law)]
+    add(law, "composite", children, can_embed = children, conflicts = setdiff(alternatives, law))
+  }
+
+  result <- do.call(rbind, rows)
+  if (!is.null(id)) {
+    result <- result[result$id == id | result$family == id, , drop = FALSE]
+    if (!nrow(result)) end_abort(sprintf("Unknown component or family ID: %s.", id), id = id)
+  }
+  rownames(result) <- NULL
+  result
+}

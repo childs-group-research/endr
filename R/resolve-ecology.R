@@ -82,12 +82,14 @@ resolve_ecology <- function(spec, properties, records) {
     parameters[[id]] <- realise_parameter(recipes[[id]], labels, adjacency, templates, paths[[id]][1L])
   }
   properties <- ecology_properties(properties, parameters)
+  properties <- structural_properties(properties)
   plan <- NULL
   present <- component_families(names(paths))
   if (all(simulation_requirements %in% present)) {
     plan <- make_biomass_plan(adjacency, parameters, "bioenergetic_response")
   }
-  records <- list(recipes = recipes, paths = paths, origins = origins)
+  records <- list(recipes = recipes, paths = paths, origins = origins,
+                  declared_paths = vapply(records$entries, `[[`, character(1), "path"))
   list(parameters = parameters, properties = properties, paths = paths, records = records, plan = plan)
 }
 

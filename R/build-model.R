@@ -49,10 +49,7 @@ has_component <- function(x, id) {
       !is.null(dim(id)) || is.na(id) || !nzchar(id)) {
     end_abort("Supply one component ID as a nonempty string.")
   }
-  if (!id %in% c("species", "body_mass", "metabolic_class", simulation_requirements,
-                 names(component_children), unlist(component_children, use.names = FALSE))) {
-    end_abort(sprintf("Unknown component ID '%s'.", id), id = id)
-  }
+  component_catalog(id)
   if (missing(x)) end_abort("Supply a specification, component recipe, bundle or model.")
   if (inherits(x, "end_model")) return(id %in% component_families(names(x[["providers"]])))
   roots <- if (inherits(x, "end_spec")) x$roots else component_roots(x)
@@ -93,25 +90,6 @@ check_model <- function(model, for_simulation = TRUE) {
     check_biomass_plan(model[["plan"]])
   }
   invisible(model)
-}
-
-#' @export
-`$.end_model` <- function(x, name) {
-  properties <- x[["properties"]]
-  if (name %in% names(properties)) return(properties[[name]])
-  providers <- c(species = "species", trophic = "food_web")
-  if (name %in% names(providers)) {
-    id <- providers[[name]]
-    end_abort(sprintf("Model property '%s' requires component '%s'.", name, id),
-              "end_missing_component", missing = id, property = name)
-  }
-  end_abort(sprintf("Unknown model property '%s'.", name))
-}
-
-#' @export
-`$.end_property_group` <- function(x, name) {
-  if (!name %in% names(x)) end_abort(sprintf("Unknown property '%s'.", name))
-  x[[name]]
 }
 
 #' @export

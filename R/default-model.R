@@ -22,8 +22,15 @@ ordinary_feeding_children <- c("efficiency", "maximum_consumption", "hill_expone
 
 law_families <- c(logistic_growth = "producer_growth", bioenergetic_response = "functional_response")
 
+component_slots <- function(ids) {
+  family <- ids
+  grouped <- ids %in% names(law_families)
+  family[grouped] <- unname(law_families[ids[grouped]])
+  family
+}
+
 component_families <- function(ids) {
-  unique(c(ids, unname(law_families[intersect(ids, names(law_families))])))
+  unique(c(ids, component_slots(ids)))
 }
 
 ecology_properties <- function(properties, parameters) {

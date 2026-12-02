@@ -57,6 +57,10 @@ components <- function(x) {
     ids <- rep(names(records$paths), lengths(records$paths))
     paths <- as.character(unlist(records$paths, use.names = FALSE))
     origins <- as.character(unlist(records$origins, use.names = FALSE))
+    order <- match(c(records$declared_paths, setdiff(paths, records$declared_paths)), paths)
+    paths <- paths[order]
+    ids <- ids[order]
+    origins <- origins[order]
     blueprints <- records$recipes[ids]
   } else {
     roots <- if (inherits(x, "end_spec")) x$roots else component_roots(x)
@@ -67,9 +71,7 @@ components <- function(x) {
     origins <- vapply(entries, `[[`, character(1), "origin")
   }
   ids <- as.character(ids)
-  family <- ids
-  grouped <- ids %in% names(law_families)
-  family[grouped] <- unname(law_families[ids[grouped]])
   variants <- vapply(blueprints, `[[`, character(1), "variant", USE.NAMES = FALSE)
-  data.frame(id = ids, family = family, variant = variants, origin = origins, path = paths)
+  data.frame(id = ids, family = component_slots(ids), variant = variants,
+             origin = origins, path = paths)
 }
