@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Specify logistic growth and bioenergetic feeding parameters explicitly. The biomass equations account for producer growth, assimilated prey, resource losses, metabolism and mortality.
 * Build a default logistic–bioenergetic model from a food web and inspect its named traits, rates and feeding parameters.
 * Build named food webs from consumer–resource tables with `model_spec()`, `species()` and `food_web()`. Compose with `+` or `|>`, inspect the sparse feeding matrix, and use `check_model()` to see which simulation components are missing.
 * Established the R package scaffold, contributor workflow, and reference to EcologicalNetworksDynamics.jl v0.3.2.

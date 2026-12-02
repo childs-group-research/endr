@@ -20,22 +20,10 @@ ordinary_feeding_children <- c("efficiency", "maximum_consumption", "hill_expone
                                "consumers_preferences", "intraspecific_interference",
                                "half_saturation_density")
 
-bare_default_paths <- function() {
-  parent_paths <- function(parent, children) {
-    stats::setNames(as.list(paste0("default.", parent, ".", children)), children)
-  }
-  list_paths <- c(list(logistic_growth = "default.logistic_growth",
-                       bioenergetic_response = "default.bioenergetic_response",
-                       metabolism = "default.metabolism", mortality = "default.mortality",
-                       body_mass = "hook.body_mass", metabolic_class = "hook.metabolic_class"),
-                  parent_paths("logistic_growth", ordinary_growth_children),
-                  parent_paths("bioenergetic_response", ordinary_feeding_children))
-  list_paths
-}
+law_families <- c(logistic_growth = "producer_growth", bioenergetic_response = "functional_response")
 
 component_families <- function(ids) {
-  families <- c(logistic_growth = "producer_growth", bioenergetic_response = "functional_response")
-  unique(c(ids, unname(families[intersect(ids, names(families))])))
+  unique(c(ids, unname(law_families[intersect(ids, names(law_families))])))
 }
 
 ecology_properties <- function(properties, parameters) {

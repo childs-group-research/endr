@@ -71,8 +71,8 @@ new_blueprint <- function(id, variant, value) {
   )
 }
 
-# Both named-web constructors take one ordinary argument, x. Match it after
-# consuming a leading unnamed spec so that spec |> species(x = labels) works.
+# Match ordinary arguments after consuming the optional pipe target. Exact
+# named arguments bind first; positional arguments fill the remaining slots.
 component_call <- function(make_recipe, inputs) {
   spec <- NULL
   first_unnamed <- is.null(names(inputs)) || identical(names(inputs)[1L], "")
@@ -80,9 +80,23 @@ component_call <- function(make_recipe, inputs) {
     spec <- inputs[[1L]]
     inputs <- inputs[-1L]
   }
-  if (length(inputs) != 1L || any(!names(inputs) %in% c("", "x"))) {
-    end_abort("Supply one component input, unnamed or named 'x'.")
+  parameters <- formals(make_recipe)
+  fields <- names(parameters)
+  arguments <- names(inputs)
+  if (is.null(arguments)) arguments <- rep("", length(inputs))
+  named <- nzchar(arguments)
+  if (anyDuplicated(arguments[named]) || any(!arguments[named] %in% fields)) {
+    end_abort("Supply each component argument once using its exact name.")
   }
-  blueprint <- make_recipe(inputs[[1L]])
+  available <- setdiff(fields, arguments[named])
+  if (sum(!named) > length(available)) end_abort("Too many component arguments.")
+  arguments[!named] <- available[seq_len(sum(!named))]
+  required <- vapply(parameters, identical, logical(1), quote(expr = ))
+  absent <- setdiff(fields[required], arguments)
+  if (length(absent)) {
+    end_abort(paste("Missing component arguments:", paste(absent, collapse = ", ")))
+  }
+  names(inputs) <- arguments
+  blueprint <- do.call(make_recipe, inputs, quote = TRUE)
   if (is.null(spec)) blueprint else add_components(spec, blueprint)
 }
