@@ -4,4 +4,6 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test commands, and revi
 
 The reference is EcologicalNetworksDynamics.jl v0.3.2. Treat the checkout at `upstream/EcologicalNetworksDynamics.jl/` as read-only during R development. Use the [provenance instructions](upstream/PROVENANCE.md) to populate it. Keep ordinary tests usable from a clone with the submodule uninitialised.
 
+Read the [coverage inventories](dev/porting/public-api-coverage.md) for every selected row. Each linked record specifies variants, differences or edge cases its test must cover. Run `Rscript dev/porting/check-coverage.R` after changing the map or inventories.
+
 A porting-map row is ready to mark verified when its R test demonstrates the behaviour, with expected values and tolerances recorded for numerical comparisons. Update the row with its implementation, then run the same command again. Report which checks passed, which relevant tests still skip, and the next task or outstanding decision. Follow the [handoff rules](CONTRIBUTING.md#choosing-and-handing-off-work) when continuing across tasks.

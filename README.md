@@ -9,6 +9,7 @@
 - To see the proposed R syntax, read the [API proposal](dev/design/r-api-proposal.md). Its examples describe the intended interface.
 - For object ownership, equation evaluation and numerical solving, read the [implementation architecture](dev/design/implementation-architecture.md).
 - The [development workflow](CONTRIBUTING.md) covers setup and checks. The [porting map](dev/porting/porting-map.tsv) tracks implementation, and the [decision record](dev/porting/decisions.md) records accepted choices and open questions.
+- The [public API audit](dev/porting/public-api-coverage.md) indexes the v0.3.2 interface and shows which growth, feeding, temperature and layer combinations run.
 - To inspect how Julia implements a behaviour, follow the [upstream checkout instructions](upstream/PROVENANCE.md).
 
 From an R console at the repository root, run `devtools::load_all()`. To install the local package, run `devtools::install()` and open `help("endport-package", package = "endport")`.

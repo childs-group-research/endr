@@ -22,6 +22,8 @@ The [implementation architecture](../design/implementation-architecture.md) prop
 
 The [porting map](porting-map.tsv) gives the implementation order, prerequisites, acceptance criteria and test paths. For an R-specific choice, its Julia columns identify the reference behaviour and its R criterion states the intended difference. The [contributor workflow](../../CONTRIBUTING.md#choosing-and-handing-off-work) describes how to select, verify and hand off a task.
 
+The [public API coverage audit](public-api-coverage.md) connects exact upstream names to task IDs, records how the R interface differs and gives reference outcomes for every combination of growth, feeding, temperature and full layer subsets in the fixture.
+
 The first assignment builds a [named two-species food web](first-task.md) through both composition forms. The [second assignment](default-laws.md) resolves its default growth and feeding laws. Run `Rscript dev/porting/next-task.R` to find the current assignment.
 
 ## Decisions still open
@@ -34,5 +36,7 @@ Use the pinned Julia behaviour as the reference and the agreed decisions above f
 - Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
 - Should diversity measures applied to mixed species–nutrient solutions count species alone? [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
 - Should effective Shannon diversity be zero for an empty retained community? Julia's calculation returns one. [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
+- Should v1 expose third-party component, resolver hook or property registration? Julia exports `@expose_data` and accepts hooks on `add!`. The R design currently describes built-in components. [Framework inventory](coverage-framework.tsv)
+- Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
 
 Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.

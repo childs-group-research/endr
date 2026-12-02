@@ -1,0 +1,121 @@
+binding	kind	inventory	julia_api
+@expose_data	function	coverage-framework.tsv	@expose_data
+Allometry	type	coverage-components.tsv	Allometry
+AttackRate	value	coverage-components.tsv	AttackRate
+BioenergeticResponse	value	coverage-components.tsv	BioenergeticResponse, BioenergeticResponse.Blueprint
+BodyMass	value	coverage-components.tsv	BodyMass
+CarryingCapacity	value	coverage-components.tsv	CarryingCapacity
+ClassicResponse	value	coverage-components.tsv	ClassicResponse, ClassicResponse.Blueprint
+Competition	module	coverage-components.tsv	Competition, Nti.Competition, NontrophicInteractions.Competition
+ConsumersPreferences	value	coverage-components.tsv	ConsumersPreferences
+ConsumptionRate	value	coverage-components.tsv	ConsumptionRate
+EcologicalNetworksDynamics	module	coverage-framework.tsv	EcologicalNetworksDynamics
+Efficiency	value	coverage-components.tsv	Efficiency
+Facilitation	module	coverage-components.tsv	Facilitation, Nti.Facilitation, NontrophicInteractions.Facilitation
+Foodweb	value	coverage-components.tsv	Foodweb, TrophicLayer
+FunctionalResponse	type	coverage-components.tsv	FunctionalResponse
+GrowthRate	value	coverage-components.tsv	GrowthRate
+HalfSaturationDensity	value	coverage-components.tsv	HalfSaturationDensity
+HandlingTime	value	coverage-components.tsv	HandlingTime
+HillExponent	value	coverage-components.tsv	HillExponent
+Interference	module	coverage-components.tsv	Interference, Nti.Interference, NontrophicInteractions.Interference
+IntraspecificInterference	value	coverage-components.tsv	IntraspecificInterference
+LinearResponse	value	coverage-components.tsv	LinearResponse, LinearResponse.Blueprint
+LogisticGrowth	value	coverage-components.tsv	LogisticGrowth, LogisticGrowth.Blueprint
+MaximumConsumption	value	coverage-components.tsv	MaximumConsumption
+MetabolicClass	value	coverage-components.tsv	MetabolicClass
+Metabolism	value	coverage-components.tsv	Metabolism
+Model	type	coverage-framework.tsv	Model
+Mortality	value	coverage-components.tsv	Mortality
+NontrophicInteractions	module	coverage-components.tsv	NontrophicInteractions, Nti
+NontrophicInteractions.Competition	module	coverage-components.tsv	Competition, Nti.Competition, NontrophicInteractions.Competition
+NontrophicInteractions.Competition.Competition	module	coverage-components.tsv	Competition, Nti.Competition, NontrophicInteractions.Competition
+NontrophicInteractions.Competition.FunctionalForm	value	coverage-components.tsv	Competition.FunctionalForm, Competition.FunctionalForm.Raw
+NontrophicInteractions.Competition.Intensity	value	coverage-components.tsv	Competition.Intensity, Competition.Intensity.Flat
+NontrophicInteractions.Competition.Layer	value	coverage-components.tsv	Competition.Layer, Competition.Layer.Pack
+NontrophicInteractions.Competition.Topology	value	coverage-components.tsv	Competition.Topology
+NontrophicInteractions.Facilitation	module	coverage-components.tsv	Facilitation, Nti.Facilitation, NontrophicInteractions.Facilitation
+NontrophicInteractions.Facilitation.Facilitation	module	coverage-components.tsv	Facilitation, Nti.Facilitation, NontrophicInteractions.Facilitation
+NontrophicInteractions.Facilitation.FunctionalForm	value	coverage-components.tsv	Facilitation.FunctionalForm, Facilitation.FunctionalForm.Raw
+NontrophicInteractions.Facilitation.Intensity	value	coverage-components.tsv	Facilitation.Intensity, Facilitation.Intensity.Flat
+NontrophicInteractions.Facilitation.Layer	value	coverage-components.tsv	Facilitation.Layer, Facilitation.Layer.Pack
+NontrophicInteractions.Facilitation.Topology	value	coverage-components.tsv	Facilitation.Topology
+NontrophicInteractions.Interference	module	coverage-components.tsv	Interference, Nti.Interference, NontrophicInteractions.Interference
+NontrophicInteractions.Interference.Intensity	value	coverage-components.tsv	Interference.Intensity, Interference.Intensity.Flat
+NontrophicInteractions.Interference.Interference	module	coverage-components.tsv	Interference, Nti.Interference, NontrophicInteractions.Interference
+NontrophicInteractions.Interference.Layer	value	coverage-components.tsv	Interference.Layer, Interference.Layer.Pack
+NontrophicInteractions.Interference.Topology	value	coverage-components.tsv	Interference.Topology
+NontrophicInteractions.NontrophicInteractions	module	coverage-components.tsv	NontrophicInteractions, Nti
+NontrophicInteractions.Refuge	module	coverage-components.tsv	Refuge, Nti.Refuge, NontrophicInteractions.Refuge
+NontrophicInteractions.Refuge.FunctionalForm	value	coverage-components.tsv	Refuge.FunctionalForm, Refuge.FunctionalForm.Raw
+NontrophicInteractions.Refuge.Intensity	value	coverage-components.tsv	Refuge.Intensity, Refuge.Intensity.Flat
+NontrophicInteractions.Refuge.Layer	value	coverage-components.tsv	Refuge.Layer, Refuge.Layer.Pack
+NontrophicInteractions.Refuge.Refuge	module	coverage-components.tsv	Refuge, Nti.Refuge, NontrophicInteractions.Refuge
+NontrophicInteractions.Refuge.Topology	value	coverage-components.tsv	Refuge.Topology
+NontrophicInteractions.has_nontrophic_layers	function	coverage-components.tsv	Nti.has_nontrophic_layers, NontrophicInteractions.has_nontrophic_layers
+NontrophicLayers	function	coverage-simulation.tsv	NontrophicLayers
+Nti	module	coverage-components.tsv	NontrophicInteractions, Nti
+NutrientIntake	value	coverage-components.tsv	NutrientIntake, NutrientIntake.Blueprint
+Nutrients	module	coverage-components.tsv	Nutrients
+Nutrients.Concentration	value	coverage-components.tsv	Nutrients.Concentration
+Nutrients.HalfSaturation	value	coverage-components.tsv	Nutrients.HalfSaturation
+Nutrients.Nutrients	module	coverage-components.tsv	Nutrients
+Nutrients.Supply	value	coverage-components.tsv	Nutrients.Supply
+Nutrients.Turnover	value	coverage-components.tsv	Nutrients.Turnover
+ProducerGrowth	type	coverage-components.tsv	ProducerGrowth
+ProducersCompetition	value	coverage-components.tsv	ProducersCompetition
+Refuge	module	coverage-components.tsv	Refuge, Nti.Refuge, NontrophicInteractions.Refuge
+Species	value	coverage-components.tsv	Species
+Temperature	value	coverage-components.tsv	Temperature
+TrophicLayer	value	coverage-components.tsv	Foodweb, TrophicLayer
+add!	function	coverage-framework.tsv	add!
+add_nontrophic_layers!	function	coverage-simulation.tsv	add_nontrophic_layers!
+adjacency_matrix	function	coverage-simulation.tsv	adjacency_matrix
+blueprints	function	coverage-framework.tsv	blueprints
+cascade_model	function	coverage-simulation.tsv	cascade_model
+components	function	coverage-framework.tsv	components
+default_model	function	coverage-framework.tsv	default_model
+disconnected_components	function	coverage-simulation.tsv	disconnected_components
+does_bring	function	coverage-framework.tsv	does_bring
+does_embed	function	coverage-framework.tsv	does_embed
+does_imply	function	coverage-framework.tsv	does_imply
+embedded	function	coverage-framework.tsv	embedded
+extinction_callback	function	coverage-simulation.tsv	extinction_callback
+foodweb_matrix	function	coverage-simulation.tsv	foodweb_matrix
+get_extinctions	function	coverage-simulation.tsv	get_extinctions
+get_model	function	coverage-simulation.tsv	get_model
+get_nutrients_indices	function	coverage-simulation.tsv	get_nutrients_indices
+get_species_indices	function	coverage-simulation.tsv	get_species_indices
+get_topology	function	coverage-simulation.tsv	get_topology
+has_component	function	coverage-framework.tsv	has_component
+implied	function	coverage-framework.tsv	implied
+is_consumer	function	coverage-components.tsv	is_consumer
+is_prey	function	coverage-components.tsv	is_prey
+is_producer	function	coverage-components.tsv	is_producer
+is_top	function	coverage-components.tsv	is_top
+isacomponent	function	coverage-framework.tsv	isacomponent
+isolated_producers	function	coverage-simulation.tsv	isolated_producers
+live_consumers	function	coverage-simulation.tsv	live_consumers
+live_nutrients	function	coverage-simulation.tsv	live_nutrients
+live_preys	function	coverage-simulation.tsv	live_preys
+live_producers	function	coverage-simulation.tsv	live_producers
+live_species	function	coverage-simulation.tsv	live_species
+live_tops	function	coverage-simulation.tsv	live_tops
+n_live_consumers	function	coverage-simulation.tsv	n_live_consumers
+n_live_nutrients	function	coverage-simulation.tsv	n_live_nutrients
+n_live_preys	function	coverage-simulation.tsv	n_live_preys
+n_live_producers	function	coverage-simulation.tsv	n_live_producers
+n_live_species	function	coverage-simulation.tsv	n_live_species
+n_live_tops	function	coverage-simulation.tsv	n_live_tops
+niche_model	function	coverage-simulation.tsv	niche_model
+nontrophic_layers	function	coverage-simulation.tsv	nontrophic_layers
+persistence	function	coverage-simulation.tsv	persistence
+properties	function	coverage-framework.tsv	properties
+remove_species!	function	coverage-simulation.tsv	remove_species!
+richness	function	coverage-simulation.tsv	richness
+shannon_diversity	function	coverage-simulation.tsv	shannon_diversity
+simulate	function	coverage-simulation.tsv	simulate
+species_adjacency_matrix	function	coverage-simulation.tsv	species_adjacency_matrix
+starving_consumers	function	coverage-simulation.tsv	starving_consumers
+total_biomass	function	coverage-simulation.tsv	total_biomass
+trophic_adjacency	function	coverage-simulation.tsv	trophic_adjacency
