@@ -7,6 +7,6 @@
 # * https://testthat.r-lib.org/articles/special-files.html
 
 library(testthat)
-library(endport)
+library(endr)
 
-test_check("endport")
+test_check("endr")

@@ -1,4 +1,4 @@
-# Working on endport
+# Working on endr
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test commands, and review expectations. **When asked to start or continue implementation, run `Rscript dev/porting/next-task.R` from the repository root.** It reads the current [porting map](dev/porting/porting-map.tsv) and prints the first eligible task, the outstanding acceptance criteria and where to test them. For a named feature, follow its prerequisites in the map and work within the user's requested scope. Read the linked design, the [architecture](dev/design/implementation-architecture.md) and the [decisions](dev/porting/decisions.md). Accepted R decisions take precedence where they differ from the Julia reference.
 

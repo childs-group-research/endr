@@ -1,4 +1,4 @@
-# Implementation architecture for endport
+# Implementation architecture for endr
 
 **Design proposal for the v0.3.2 port.** Build each ecological model once as an inspectable R value. From its realised parameters, prepare an evaluation plan that computes the rate of change of each state at a given time. Each simulation gets its own initial state, solver settings and event history. A researcher can then compare solvers or initial conditions on exactly the same food web, and a developer can test the ecological equations directly at a single state. The public calls are specified in the [API proposal](r-api-proposal.md). The [decision record](../porting/decisions.md) tracks the outstanding compatibility choices.
 

@@ -1,4 +1,4 @@
-# Contributing to endport
+# Contributing to endr
 
 Open an R console at the repository root, alongside `DESCRIPTION`. The package targets R 4.1 or later. Install the development tools once, then install the dependencies declared by the package.
 
@@ -57,4 +57,4 @@ quarto render ecological-dynamics-guide.qmd --to html
 quarto render ecological-dynamics-guide.qmd --to typst
 ```
 
-Add runnable user examples under `vignettes/` as the R implementation becomes available. The package name, maintainer contact, and distribution licence in the scaffold are provisional and should be confirmed before release.
+Add runnable user examples under `vignettes/` as the R implementation becomes available. The maintainer contact and distribution licence in the scaffold are provisional and should be confirmed before release.

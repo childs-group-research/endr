@@ -1,6 +1,6 @@
-# endport
+# endr
 
-`endport` is the working name for a standalone R port of EcologicalNetworksDynamics.jl v0.3.2. The planned API builds ecological models from components using `+` or the native R pipe `|>`, then simulates them with an R solver. The current package installs and provides package help. Model construction and simulation are planned.
+`endr` is a standalone R port of EcologicalNetworksDynamics.jl v0.3.2 in development. The planned API builds ecological models from components using `+` or the native R pipe `|>`, then simulates them with an R solver. The current package installs and provides package help. Model construction and simulation are planned.
 
 ## Where to start
 
@@ -12,4 +12,4 @@
 - The [public API audit](dev/porting/public-api-coverage.md) indexes the v0.3.2 interface and shows which growth, feeding, temperature and layer combinations run.
 - To inspect how Julia implements a behaviour, follow the [upstream checkout instructions](upstream/PROVENANCE.md).
 
-From an R console at the repository root, run `devtools::load_all()`. To install the local package, run `devtools::install()` and open `help("endport-package", package = "endport")`.
+From an R console at the repository root, run `devtools::load_all()`. To install the local package, run `devtools::install()` and open `help("endr-package", package = "endr")`.
