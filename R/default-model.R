@@ -2,6 +2,10 @@
 #'
 #' A bare food web acquires logistic producer growth, bioenergetic feeding,
 #' metabolism and zero background mortality. Values are resolved at build time.
+#' Nutrient inputs select nutrient-limited growth. A [temperature()] declaration
+#' selects classic feeding and the Binzer rates for automatically supplied
+#' growth, carrying capacity (for logistic growth), metabolism, attack and
+#' handling. Explicit component recipes retain their supplied values.
 #'
 #' @param ... Unnamed blueprints or bundles, as in [model_spec()].
 #' @return An `end_spec` that can be extended with `+` or the native pipe.

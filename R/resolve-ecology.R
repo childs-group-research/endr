@@ -44,9 +44,20 @@ resolve_ecology <- function(spec, properties, records) {
     origins[[bp$id]] <<- origin
   }
   if (spec$policy == "default") {
+    warm <- !is.null(recipes$temperature)
+    incompatible <- intersect(c("bioenergetic_response", "linear_response"), names(recipes))
+    if (warm && length(incompatible)) {
+      ids <- c("temperature", incompatible)
+      end_abort("Temperature in a default model requires classic feeding.",
+                "end_component_conflict", id = ids, path = unname(unlist(paths[ids])))
+    }
     nutrient_signal <- any(c("nutrient_nodes", nutrient_data_ids) %in% names(recipes))
-    growth <- if (nutrient_signal) nutrient_intake() else logistic_growth()
-    parents <- list(growth, bioenergetic_response())
+    preset <- if (warm) "binzer2016" else "miele2019"
+    growth <- if (nutrient_signal) nutrient_intake(growth_rate = preset) else
+      logistic_growth(growth_rate = preset, carrying_capacity = if (warm) preset else 1)
+    feeding <- if (warm) classic_response(attack_rate = preset, handling_time = preset) else
+      bioenergetic_response()
+    parents <- list(growth, feeding)
     for (parent in parents) {
       if (component_slots(parent$id) %in% component_slots(names(recipes))) next
       parent_path <- paste0("default.", parent$id)
@@ -58,7 +69,7 @@ resolve_ecology <- function(spec, properties, records) {
         }
       }
     }
-    if (is.null(recipes$metabolism)) install(metabolism("miele2019"), "default.metabolism", "default")
+    if (is.null(recipes$metabolism)) install(metabolism(preset), "default.metabolism", "default")
     if (is.null(recipes$mortality)) install(mortality(0), "default.mortality", "default")
   }
   adjacency <- properties$trophic$matrix
@@ -78,7 +89,12 @@ resolve_ecology <- function(spec, properties, records) {
   data_ids <- setdiff(names(recipes), c("species", "food_web", "nutrient_nodes", names(component_children)))
   traits <- c("body_mass", "metabolic_class")
   for (request in recipes) {
-    required <- if (is_node_allometry(request)) traits else if (
+    thermal <- request$variant %in% c("binzer2016", "temperature_allometry")
+    if (thermal && is.null(recipes$temperature)) {
+      end_abort(sprintf("%s requires temperature.", request$id), "end_missing_component",
+                id = request$id, missing = "temperature", path = paths[[request$id]])
+    }
+    required <- if (thermal || is_node_allometry(request)) traits else if (
       request$id == "classic_response" ||
       (request$id %in% c("attack_rate", "handling_time") && request$variant == "miele2019")
     ) "body_mass" else character()
@@ -99,6 +115,8 @@ resolve_ecology <- function(spec, properties, records) {
     }
   }
   parameters <- list()
+  kelvin <- recipes$temperature$value
+  if (!is.null(kelvin)) parameters$temperature <- kelvin
   levels <- NULL
   if (identical(recipes$body_mass$variant, "z") && !is.null(adjacency)) {
     levels <- web_trophic_levels(adjacency, Matrix::rowSums(adjacency))
@@ -108,7 +126,7 @@ resolve_ecology <- function(spec, properties, records) {
     parameters[[id]] <- realise_species_trait(recipes[[id]], labels, adjacency, levels, paths[[id]][1L])
   }
   competition_mask <- NULL
-  for (id in setdiff(data_ids, traits)) {
+  for (id in setdiff(data_ids, c(traits, "temperature"))) {
     bp <- recipes[[id]]
     path <- paths[[id]][1L]
     if (id == "producers_competition") {
@@ -126,9 +144,11 @@ resolve_ecology <- function(spec, properties, records) {
       }
       parameters[[id]] <- realise_nutrient_parameter(bp, labels, producer_indices, nutrient_names, path)
     } else if (id %in% c("attack_rate", "handling_time")) {
-      parameters[[id]] <- realise_classic_coefficient(bp, adjacency, parameters$body_mass, path)
+      parameters[[id]] <- realise_classic_coefficient(bp, adjacency, parameters$body_mass, path,
+                                                      parameters$metabolic_class, kelvin)
     } else if (is_node_allometry(bp)) {
-      parameters[[id]] <- realise_node_allometry(bp, parameters$body_mass, parameters$metabolic_class, path)
+      parameters[[id]] <- realise_node_allometry(bp, parameters$body_mass, parameters$metabolic_class,
+                                                 path, kelvin)
     } else {
       parameters[[id]] <- realise_parameter(bp, labels, adjacency, path)
     }
@@ -150,8 +170,8 @@ resolve_ecology <- function(spec, properties, records) {
 }
 
 is_node_allometry <- function(bp) {
-  bp$id %in% c("growth_rate", "mortality", "metabolism", "maximum_consumption") &&
-    bp$variant %in% c("miele2019", "allometry")
+  bp$id %in% c("growth_rate", "carrying_capacity", "mortality", "metabolism", "maximum_consumption") &&
+    bp$variant %in% c("miele2019", "allometry", "binzer2016", "temperature_allometry")
 }
 
 realise_parameter <- function(bp, labels, adjacency, path) {

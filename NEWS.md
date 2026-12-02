@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Set environmental temperature in kelvin with `temperature()`. Growth, carrying capacity, metabolism, attack and handling can use the Binzer 2016 presets or custom temperature-dependent allometry.
 * Use `state_index()` to identify the integrated species and nutrients in order. Extract their time series with `biomass_matrix()` and `nutrient_matrix()`, including one-column and empty selections.
 * Simulate nutrient-limited growth by supplying initial nutrient abundances to `simulate_model()`. Each producer grows at the rate set by its most limiting nutrient. Nutrient pools change through environmental turnover and uptake by producers.
 * Specify nutrient-limited growth with labelled nutrient pools, turnover, supply, and producer-by-nutrient content and half-saturation matrices.

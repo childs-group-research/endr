@@ -7,8 +7,9 @@
 #' capacity apply to producers. Consumption rate, maximum consumption,
 #' half-saturation density and intraspecific interference apply to consumers.
 #' Metabolism and mortality apply to all species. Growth, metabolism, mortality, maximum consumption and
-#' efficiency also accept the preset `"miele2019"`. Use [allometry()] to set
-#' class-specific growth, metabolism, mortality or maximum consumption rates.
+#' efficiency also accept the preset `"miele2019"`. Growth, carrying capacity
+#' and metabolism accept the temperature-dependent preset `"binzer2016"`.
+#' Use [allometry()] to set class-specific scaling coefficients.
 #'
 #' The Hill exponent is a nonnegative scalar. Scalar preferences and efficiency
 #' fill feeding links. Efficiency must be between 0 and 1, inclusive. The `"homogeneous"`
@@ -38,19 +39,19 @@ NULL
 #' @rdname feeding_parameters
 #' @export
 growth_rate <- function(...) {
-  component_call(function(x) rate_recipe("growth_rate", x, "miele2019"), list(...))
+  component_call(function(x) rate_recipe("growth_rate", x, c("miele2019", "binzer2016")), list(...))
 }
 
 #' @rdname feeding_parameters
 #' @export
 carrying_capacity <- function(...) {
-  component_call(function(x) rate_recipe("carrying_capacity", x), list(...))
+  component_call(function(x) rate_recipe("carrying_capacity", x, "binzer2016"), list(...))
 }
 
 #' @rdname feeding_parameters
 #' @export
 metabolism <- function(...) {
-  component_call(function(x) rate_recipe("metabolism", x, "miele2019"), list(...))
+  component_call(function(x) rate_recipe("metabolism", x, c("miele2019", "binzer2016")), list(...))
 }
 
 #' @rdname feeding_parameters
@@ -139,10 +140,7 @@ competition_recipe <- function(x = NULL, diagonal = NULL, off_diagonal = NULL) {
 }
 
 rate_recipe <- function(id, x, presets = character(), scalar = FALSE, upper = Inf) {
-  if (inherits(x, "end_allometry")) return(node_allometry_recipe(id, x))
-  if (identical(x, "binzer2016") && id %in% c("growth_rate", "metabolism", "carrying_capacity")) {
-    end_abort(sprintf("The temperature-dependent Binzer preset is unavailable for %s.", id), id = id)
-  }
+  if (inherits(x, "end_allometry")) return(rate_allometry_recipe(id, x))
   if (is.character(x) && length(x) == 1L && is.null(attributes(x)) && x %in% presets) {
     return(new_blueprint(id, x, x))
   }

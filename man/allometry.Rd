@@ -12,8 +12,11 @@ allometry(...)
 a named, finite numeric vector. Node formulas require \code{a} (prefactor)
 and \code{b} (mass exponent). The helper can also record \code{c} (resource mass
 exponent for edge formulas) and a finite activation energy in eV.
-The four available node formulas accept temperature-independent
-coefficients, with activation energy omitted or \code{NULL}.}
+Supplying an energy (including zero) selects temperature dependence
+for growth, capacity, metabolism, attack or handling. The multiplier
+is \code{exp((activation_energy / 8.617e-5) * (1/T - 1/293.15))} for a
+positive temperature \code{T} in kelvins. Growth, metabolism, mortality and
+maximum consumption support temperature-independent coefficients.}
 }
 \value{
 A reusable coefficient specification to pass to a rate constructor.
@@ -22,8 +25,11 @@ Each rate validates its class and coefficient names.
 \description{
 For a species of mass \code{M}, the node rate is \code{a * M^b} using the
 coefficients for that species' metabolic class. Supply \code{producer} for
-\code{\link[=growth_rate]{growth_rate()}}, both consumer classes for \code{\link[=maximum_consumption]{maximum_consumption()}}, and
-all three classes for \code{\link[=metabolism]{metabolism()}} or \code{\link[=mortality]{mortality()}}. Supply the complete
+\code{\link[=growth_rate]{growth_rate()}} or \code{\link[=carrying_capacity]{carrying_capacity()}}, both consumer classes for
+\code{\link[=maximum_consumption]{maximum_consumption()}}, and all three classes for \code{\link[=metabolism]{metabolism()}} or
+\code{\link[=mortality]{mortality()}}. For \code{\link[=attack_rate]{attack_rate()}} and \code{\link[=handling_time]{handling_time()}}, also supply
+\code{c} for each class. The consumer supplies \code{a} and \code{b}, and its resource
+supplies \code{c} in \code{a * M_consumer^b * M_resource^c}. Supply the complete
 template even when a class is absent from the food web. Species outside
 the target roles receive a rate of zero.
 }

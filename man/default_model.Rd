@@ -15,6 +15,10 @@ An \code{end_spec} that can be extended with \code{+} or the native pipe.
 \description{
 A bare food web acquires logistic producer growth, bioenergetic feeding,
 metabolism and zero background mortality. Values are resolved at build time.
+Nutrient inputs select nutrient-limited growth. A \code{\link[=temperature]{temperature()}} declaration
+selects classic feeding and the Binzer rates for automatically supplied
+growth, carrying capacity (for logistic growth), metabolism, attack and
+handling. Explicit component recipes retain their supplied values.
 }
 \examples{
 m <- build_model(default_model(food_web(data.frame(consumer = "grazer", resource = "alga"))))

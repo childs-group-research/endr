@@ -59,8 +59,9 @@ species, or a full species vector with zeros outside that role. Growth and carry
 capacity apply to producers. Consumption rate, maximum consumption,
 half-saturation density and intraspecific interference apply to consumers.
 Metabolism and mortality apply to all species. Growth, metabolism, mortality, maximum consumption and
-efficiency also accept the preset \code{"miele2019"}. Use \code{\link[=allometry]{allometry()}} to set
-class-specific growth, metabolism, mortality or maximum consumption rates.
+efficiency also accept the preset \code{"miele2019"}. Growth, carrying capacity
+and metabolism accept the temperature-dependent preset \code{"binzer2016"}.
+Use \code{\link[=allometry]{allometry()}} to set class-specific scaling coefficients.
 }
 \details{
 The Hill exponent is a nonnegative scalar. Scalar preferences and efficiency

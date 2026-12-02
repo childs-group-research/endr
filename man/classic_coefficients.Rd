@@ -13,8 +13,9 @@ handling_time(...)
 \arguments{
 \item{...}{The argument \code{x} takes a nonnegative scalar shared by all
 feeding links, a square matrix with consumer rows and resource columns,
-an edge table with \code{consumer}, \code{resource} and \code{value}, or the preset
-\code{"miele2019"}. A matrix or table can supply the food web. Matrix
+an edge table with \code{consumer}, \code{resource} and \code{value}, a preset
+(\code{"miele2019"} or \code{"binzer2016"}), or an \code{\link[=allometry]{allometry()}} with an
+activation energy. A matrix or table can supply the food web. Matrix
 nonzeros and all recorded table pairs identify links. A leading unnamed
 model specification appends the new blueprint.}
 }
@@ -26,7 +27,10 @@ The Miele attack rate from consumer \code{i} to resource \code{j} is
 \code{50 * M[i]^0.45}, with an additional factor of \code{M[j]^0.15} when the
 resource is itself a consumer. The Miele handling time on that link is
 \code{0.3 * M[i]^(-0.48) * M[j]^(-0.66)}. Both use the food web and species
-body masses. All realised coefficients must be finite and nonnegative.
+body masses. The Binzer preset and custom temperature-dependent
+\code{\link[=allometry]{allometry()}} use the consumer's class for the prefactor and body-mass
+exponent, and the resource's class for the resource-mass exponent.
+All realised coefficients must be finite and nonnegative.
 }
 \seealso{
 \code{\link[=classic_response]{classic_response()}}

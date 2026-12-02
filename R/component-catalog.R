@@ -40,6 +40,7 @@ component_catalog <- function(id = NULL) {
   add("metabolic_class", c("vector", "map"), "food_web", can_imply = "species")
   add("metabolic_class", c("all_invertebrates", "all_ectotherms"), "food_web")
   add("hill_exponent", "scalar")
+  add("temperature", "scalar")
   add("nutrient_nodes", c("count", "names"))
   add("nutrient_nodes", "per_producer", "food_web")
   for (id_n in nutrient_vector_ids) {
@@ -60,6 +61,10 @@ component_catalog <- function(id = NULL) {
     if (rate %in% c("growth_rate", "metabolism", "mortality", "maximum_consumption")) {
       add(rate, c("miele2019", "allometry"), c(structure_id, "body_mass", "metabolic_class"))
     }
+    if (rate %in% c("growth_rate", "metabolism", "carrying_capacity")) {
+      add(rate, c("binzer2016", "temperature_allometry"),
+          c(structure_id, "body_mass", "metabolic_class", "temperature"))
+    }
   }
 
   for (weight in c("efficiency", "consumers_preferences", "attack_rate", "handling_time")) {
@@ -68,6 +73,10 @@ component_catalog <- function(id = NULL) {
     preset <- if (weight == "consumers_preferences") "homogeneous" else "miele2019"
     requirements <- c("food_web", if (weight %in% c("attack_rate", "handling_time")) "body_mass")
     add(weight, preset, requirements)
+    if (weight %in% c("attack_rate", "handling_time")) {
+      add(weight, c("binzer2016", "temperature_allometry"),
+          c("food_web", "body_mass", "metabolic_class", "temperature"))
+    }
   }
   add("producers_competition", c("scalar", "matrix", "edges", "diagonal"), "food_web")
 
