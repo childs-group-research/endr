@@ -5,6 +5,11 @@ component_children <- list(logistic_growth = ordinary_growth_children,
                                                 "handling_time", "attack_rate"),
                            linear_response = c("consumption_rate", "consumers_preferences", "efficiency"))
 
+component_build_requirements <- function(id) {
+  children <- component_children[[id]]
+  if (id == "linear_response") setdiff(children, "efficiency") else children
+}
+
 # Collect explicit and embedded declarations in input order before selecting
 # defaults. Keep every provider path even when two equal recipes share a slot.
 collect_recipes <- function(roots) {
@@ -70,7 +75,7 @@ resolve_ecology <- function(spec, properties, records) {
     }
   }
   for (parent in intersect(names(recipes), names(component_children))) {
-    missing_ids <- setdiff(component_children[[parent]], names(recipes))
+    missing_ids <- setdiff(component_build_requirements(parent), names(recipes))
     if (length(missing_ids)) {
       end_abort(sprintf("%s requires %s.", parent, paste(missing_ids, collapse = ", ")),
                 "end_missing_component", id = parent, missing = missing_ids, path = paths[[parent]])
@@ -105,7 +110,7 @@ resolve_ecology <- function(spec, properties, records) {
   properties <- structural_properties(properties)
   plan <- NULL
   present <- component_families(names(paths))
-  if (all(simulation_requirements %in% present)) {
+  if (all(simulation_requirements(present) %in% present)) {
     responses <- names(law_families)[law_families == "functional_response"]
     plan <- make_biomass_plan(adjacency, parameters, intersect(responses, names(recipes)))
   }

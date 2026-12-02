@@ -8,8 +8,9 @@
 #' @param ... In order, `consumption_rate` (default 1), `consumers_preferences`
 #'   (default `"homogeneous"`) and `efficiency`. Each field accepts its
 #'   component blueprint or an input to the corresponding constructor.
-#'   Supply assimilation efficiency here or as a separate component in the
-#'   specification. A `NULL` field takes its value from a separate declaration.
+#'   The model can be built and inspected with efficiency omitted. To
+#'   simulate it, supply assimilation efficiency here or as a separate
+#'   component. A `NULL` field takes its value from a separate declaration.
 #'   An unnamed leading specification appends the response to that specification.
 #' @return A linear-response blueprint or an updated model specification.
 #' @examples

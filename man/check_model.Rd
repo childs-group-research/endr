@@ -11,7 +11,8 @@ check_model(model, for_simulation = TRUE)
 
 \item{for_simulation}{A single logical. Use \code{FALSE} to check the built
 structure. The default also requires a nonempty food web, producer growth,
-a functional response, metabolism and mortality.}
+a functional response, metabolism and mortality. A linear response
+also needs an explicitly supplied assimilation efficiency for simulation.}
 }
 \value{
 The model, invisibly, on success. Missing simulation providers

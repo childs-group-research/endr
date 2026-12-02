@@ -64,7 +64,8 @@ component_catalog <- function(id = NULL) {
   for (law in names(component_children)) {
     children <- component_children[[law]]
     alternatives <- names(law_families)[law_families == component_slots(law)]
-    add(law, "composite", children, can_embed = children, conflicts = setdiff(alternatives, law))
+    add(law, "composite", component_build_requirements(law), can_embed = children,
+        conflicts = setdiff(alternatives, law))
   }
 
   result <- do.call(rbind, rows)

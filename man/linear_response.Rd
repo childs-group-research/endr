@@ -10,8 +10,9 @@ linear_response(...)
 \item{...}{In order, \code{consumption_rate} (default 1), \code{consumers_preferences}
 (default \code{"homogeneous"}) and \code{efficiency}. Each field accepts its
 component blueprint or an input to the corresponding constructor.
-Supply assimilation efficiency here or as a separate component in the
-specification. A \code{NULL} field takes its value from a separate declaration.
+The model can be built and inspected with efficiency omitted. To
+simulate it, supply assimilation efficiency here or as a separate
+component. A \code{NULL} field takes its value from a separate declaration.
 An unnamed leading specification appends the response to that specification.}
 }
 \value{

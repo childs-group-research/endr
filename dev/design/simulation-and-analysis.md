@@ -26,7 +26,7 @@ steady_state_control(atol = 1e-8, rtol = 1e-6, consecutive = 3L)
 state_event(times, update)
 ```
 
-`model` accepts an `end_model` or an `end_spec`. The latter calls `build_model(model, seed = NULL)` once for this run. To share an identical random web across runs, build once and reuse the resulting model. A runnable model requires a functional response, producer growth, metabolism and mortality, together with their resolved dependencies. The linear response also uses assimilation efficiency under the proposed component contract. An `end_incomplete_model` error identifies missing components before integration. The dots must be empty. Arguments following them require their exact names. Each control constructor returns an object accepted by its corresponding argument. [Julia public simulation wrapper](../../upstream/EcologicalNetworksDynamics.jl/src/simulate.jl)
+`model` accepts an `end_model` or an `end_spec`. The latter calls `build_model(model, seed = NULL)` once for this run. To share an identical random web across runs, build once and reuse the resulting model. A runnable model requires a functional response, producer growth, metabolism and mortality, together with their resolved dependencies. A linear model can be built and inspected with efficiency omitted. Supply assimilation efficiency explicitly for simulation. An `end_incomplete_model` error identifies missing components before integration. The dots must be empty. Arguments following them require their exact names. Each control constructor returns an object accepted by its corresponding argument. [Julia public simulation wrapper](../../upstream/EcologicalNetworksDynamics.jl/src/simulate.jl)
 
 | Argument | Contract |
 |---|---|

@@ -14,6 +14,10 @@ The crossing gives every R solver the same biological event to estimate. Numeric
 
 **Acceptance case.** Start one producer at biomass 1 with zero growth and metabolic loss, mortality 1, and threshold 0.5. Before removal its biomass is `exp(-t)`. With observation times `c(0, 1, 2)`, expect one `"threshold"` event at `log(2)` and observed biomasses `c(1, 0, 0)`. Repeat with a finer grid. For each grid and each supported solver, compare the logged time to `log(2)` within `1e-7` model time units at `rtol = 1e-8`, `atol = 1e-14`. This tolerance is specific to the example. Its package-level test is planned.
 
+## Linear feeding efficiency
+
+**Accepted 2 December 2026 (`linear-default`).** Follow Julia v0.3.2 for both manual and default models. A linear response supplies a consumption rate of 1 and homogeneous preferences. Omitting assimilation efficiency leaves that component absent in the built model. Users can inspect the model at this stage. Julia’s ordinary simulation also accesses the efficiency matrix for species with an empty prey list, so this requirement applies even to a web with zero links. R reports `efficiency` among the missing components during the simulation readiness check. To simulate, add a separate declaration such as `efficiency(0.5)` or use the R shorthand `linear_response(efficiency = 0.5)`. The Miele efficiencies are available through `efficiency("miele2019")`. [Julia response declaration](../../upstream/EcologicalNetworksDynamics.jl/src/components/functional_responses.jl) · [Julia default selection](../../upstream/EcologicalNetworksDynamics.jl/src/default_model.jl) · [Julia consumption equation](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/consumption.jl)
+
 ## Proposed implementation
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
@@ -30,7 +34,6 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 
 Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
 
-- Should linear feeding supply a default assimilation efficiency? [Feeding and producer growth](../design/component-reference.md#feeding-and-producer-growth)
 - Should symmetric random layer draws sample only pairs eligible in both directions? [Random layer draws](../design/interaction-layers.md#random-draws-and-effect-functions)
 - For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
 - Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)

@@ -72,15 +72,18 @@ has_component <- function(x, id) {
   id %in% component_families(names(collect_recipes(roots)$recipes))
 }
 
-simulation_requirements <- c("food_web", "producer_growth", "functional_response",
-                             "metabolism", "mortality")
+simulation_requirements <- function(present) {
+  c("food_web", "producer_growth", "functional_response", "metabolism", "mortality",
+    if ("linear_response" %in% present) "efficiency")
+}
 
 #' Check model structure or simulation readiness
 #'
 #' @param model A model returned by [build_model()].
 #' @param for_simulation A single logical. Use `FALSE` to check the built
 #'   structure. The default also requires a nonempty food web, producer growth,
-#'   a functional response, metabolism and mortality.
+#'   a functional response, metabolism and mortality. A linear response
+#'   also needs an explicitly supplied assimilation efficiency for simulation.
 #' @return The model, invisibly, on success. Missing simulation providers
 #'   raise an `end_incomplete_model` condition with their IDs in `missing`.
 #' @export
@@ -98,7 +101,7 @@ check_model <- function(model, for_simulation = TRUE) {
     if ("food_web" %in% present && !length(model$species$names)) {
       end_abort("Simulation requires a food web with at least one species.", id = "food_web")
     }
-    missing_ids <- setdiff(simulation_requirements, present)
+    missing_ids <- setdiff(simulation_requirements(present), present)
     if (length(missing_ids)) {
       end_abort(paste("Missing simulation components:", paste(missing_ids, collapse = ", ")),
                 "end_incomplete_model", missing = missing_ids)
