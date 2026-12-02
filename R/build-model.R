@@ -23,57 +23,16 @@ build_model <- function(spec, seed = NULL) {
     end_abort("Supply a single integer seed or NULL.")
   }
 
-  roots <- spec$roots
-  ids <- vapply(roots, `[[`, character(1), "id")
-  positions <- split(seq_along(roots), ids)
-  paths <- lapply(positions, function(i) sprintf("roots[%d]", i))
-  declarations <- lapply(positions, resolve_root, roots = roots)
-  properties <- list()
-  species_recipe <- declarations$species
-  labels <- species_recipe$value
-  if (identical(species_recipe$variant, "count")) {
-    labels <- default_species_labels(labels)
-  }
-  web <- declarations$food_web
-  if (!is.null(web)) {
-    if (is.null(labels)) {
-      labels <- web_species(web, paths$food_web[1L])
-      paths$species <- paste0(paths$food_web, ".species")
-    }
-    adjacency <- materialise_web(web, labels, paths$food_web[1L])
-    properties$trophic <- structure(list(matrix = adjacency), class = "end_property_group")
-  }
-  if (!is.null(labels)) {
-    properties$species <- structure(list(names = labels), class = "end_property_group")
-  }
-  if (spec$policy == "default" && is.null(web)) {
+  records <- collect_recipes(spec$roots)
+  layout <- resolve_structure(records)
+  validate_declarations(records$entries, layout$properties$species$names)
+  if (spec$policy == "default" && is.null(layout$web)) {
     end_abort("A default model needs a food web.", "end_missing_component", missing = "food_web")
   }
-  resolved <- resolve_ecology(spec, properties, paths)
+  resolved <- resolve_ecology(spec, layout$properties, layout$records)
   structure(list(recipe = spec, providers = resolved$paths, records = resolved$records,
                  properties = resolved$properties, parameters = resolved$parameters,
                  plan = resolved$plan), class = "end_model")
-}
-
-# Keep the first declaration's observation order for species inference.
-# Two edge tables can describe the same web in different row orders.
-resolve_root <- function(positions, roots) {
-  first <- roots[[positions[1L]]]
-  if (length(positions) == 1L) return(first)
-  key <- function(blueprint) {
-    value <- if (blueprint$id == "food_web") web_comparison_key(blueprint) else blueprint$value
-    list(variant = blueprint$variant, value = value)
-  }
-  expected <- key(first)
-  for (i in positions[-1L]) {
-    if (!identical(expected, key(roots[[i]]))) {
-      paths <- sprintf("roots[%d]", c(positions[1L], i))
-      end_abort(sprintf("Conflicting %s declarations at %s and %s.",
-                        first$id, paths[1L], paths[2L]),
-                "end_component_conflict", id = rep(first$id, 2L), path = paths)
-    }
-  }
-  first
 }
 
 #' Check for a component

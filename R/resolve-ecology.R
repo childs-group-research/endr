@@ -4,21 +4,13 @@ component_children <- list(logistic_growth = ordinary_growth_children,
 # Collect explicit and embedded declarations in input order before selecting
 # defaults. Keep every provider path even when two equal recipes share a slot.
 collect_recipes <- function(roots) {
-  recipes <- list()
+  entries <- recipes <- list()
   paths <- list()
   origins <- list()
   add <- function(bp, path, origin) {
     id <- bp$id
-    if (id %in% names(recipes)) {
-      old <- recipes[[id]]
-      if (!id %in% c("species", "food_web") && !identical(old, bp)) {
-        pair <- c(paths[[id]][1L], path)
-        end_abort(sprintf("Conflicting %s declarations at %s and %s.", id, pair[1L], pair[2L]),
-                  "end_component_conflict", id = rep(id, 2L), path = pair)
-      }
-    } else {
-      recipes[[id]] <<- bp
-    }
+    entries[[length(entries) + 1L]] <<- list(blueprint = bp, path = path, origin = origin)
+    if (is.null(recipes[[id]])) recipes[[id]] <<- bp
     paths[[id]] <<- c(paths[[id]], path)
     origins[[id]] <<- c(origins[[id]], origin)
     if (bp$variant == "composite") {
@@ -28,18 +20,13 @@ collect_recipes <- function(roots) {
     }
   }
   for (i in seq_along(roots)) add(roots[[i]], sprintf("roots[%d]", i), "explicit")
-  list(recipes = recipes, paths = paths, origins = origins)
+  list(recipes = recipes, paths = paths, origins = origins, entries = entries)
 }
 
-resolve_ecology <- function(spec, properties, structure_paths) {
-  records <- collect_recipes(spec$roots)
+resolve_ecology <- function(spec, properties, records) {
   recipes <- records$recipes
   paths <- records$paths
   origins <- records$origins
-  for (id in setdiff(names(structure_paths), names(paths))) {
-    paths[[id]] <- structure_paths[[id]]
-    origins[[id]] <- rep("implied", length(paths[[id]]))
-  }
   install <- function(bp, path, origin) {
     recipes[[bp$id]] <<- bp
     paths[[bp$id]] <<- path
@@ -136,7 +123,10 @@ realise_parameter <- function(bp, labels, adjacency, templates, path) {
     }
     return(templates[[id]])
   }
-  if (id %in% c("consumers_preferences", "efficiency")) return(adjacency * v)
+  if (id %in% c("consumers_preferences", "efficiency")) {
+    if (bp$variant %in% c("matrix", "edges")) return(realise_trophic_weights(bp, adjacency, path))
+    return(adjacency * v)
+  }
   producer <- if (is.null(adjacency)) rep(FALSE, length(labels)) else Matrix::rowSums(adjacency) == 0
   if (id == "producers_competition") {
     indices <- which(producer)

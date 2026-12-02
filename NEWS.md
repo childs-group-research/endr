@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Resolve species and feeding links from parameter data. Inspect every declaration and its source with `components()`, including equivalent declarations that share a parameter.
 * Declare food webs with dense or sparse matrices, named adjacency lists, or character and integer edge tables. Explicit species order applies to both matrix axes.
 * Integrate continuous biomass dynamics with LSODAR or RADAU and extract labelled observations on a requested time grid.
 * Specify logistic growth and bioenergetic feeding parameters explicitly. The biomass equations account for producer growth, assimilated prey, resource losses, metabolism and mortality.

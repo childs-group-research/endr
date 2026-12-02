@@ -191,19 +191,3 @@ materialise_web <- function(web, labels, path = NULL) {
   Matrix::sparseMatrix(i = i, j = j, x = rep(TRUE, length(i)),
                        dims = rep(length(labels), 2L), dimnames = list(labels, labels))
 }
-
-# Compare normalized topology independently of the first declaration's order.
-web_comparison_key <- function(web) {
-  value <- web$value
-  if (web$variant == "matrix") {
-    if (!is.null(rownames(value))) {
-      labels <- sort(rownames(value), method = "radix")
-      value <- value[labels, labels, drop = FALSE]
-    }
-    return(value)
-  }
-  isolates <- setdiff(attr(value, "listed_species"), c(value$consumer, value$resource))
-  rows <- order(value$consumer, value$resource, method = "radix")
-  list(consumer = value$consumer[rows], resource = value$resource[rows],
-       isolates = sort(as.character(isolates), method = "radix"))
-}

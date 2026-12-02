@@ -9,7 +9,11 @@
 #'
 #' The Hill exponent is a nonnegative scalar. Scalar preferences and efficiency
 #' fill feeding links. Efficiency must be between 0 and 1, inclusive. The `"homogeneous"`
-#' preference gives equal weight to each resource of a consumer.
+#' preference gives equal weight to each resource of a consumer. Weights can
+#' also be a square numeric matrix (consumer rows, resource columns), or a
+#' table with `consumer`, `resource` and `value`. A matrix implies links at
+#' its nonzero entries. Every table row implies a link, including a row with
+#' value zero. Fully labelled matrix axes are aligned to the species order.
 #' Producer competition operates on producer pairs. Use `diagonal` for
 #' self-competition and `off_diagonal` for competition between producers.
 #'
@@ -75,7 +79,7 @@ hill_exponent <- function(...) {
 #' @export
 consumers_preferences <- function(...) {
   component_call(function(x = "homogeneous") {
-    rate_recipe("consumers_preferences", x, "homogeneous", scalar = TRUE)
+    trophic_weight_recipe("consumers_preferences", x, "homogeneous")
   }, list(...))
 }
 
@@ -86,7 +90,7 @@ efficiency <- function(...) {
 }
 
 efficiency_recipe <- function(x, herbivorous = 0.45, carnivorous = 0.85) {
-  recipe <- rate_recipe("efficiency", x, "miele2019", scalar = TRUE, upper = 1)
+  recipe <- trophic_weight_recipe("efficiency", x, "miele2019", upper = 1)
   if (!missing(herbivorous) || !missing(carnivorous)) {
     if (recipe$variant != "miele2019") {
       end_abort("Herbivorous and carnivorous efficiencies require the Miele preset.", id = "efficiency")

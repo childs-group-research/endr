@@ -59,7 +59,11 @@ efficiency also accept the preset \code{"miele2019"}.
 \details{
 The Hill exponent is a nonnegative scalar. Scalar preferences and efficiency
 fill feeding links. Efficiency must be between 0 and 1, inclusive. The \code{"homogeneous"}
-preference gives equal weight to each resource of a consumer.
+preference gives equal weight to each resource of a consumer. Weights can
+also be a square numeric matrix (consumer rows, resource columns), or a
+table with \code{consumer}, \code{resource} and \code{value}. A matrix implies links at
+its nonzero entries. Every table row implies a link, including a row with
+value zero. Fully labelled matrix axes are aligned to the species order.
 Producer competition operates on producer pairs. Use \code{diagonal} for
 self-competition and \code{off_diagonal} for competition between producers.
 }
