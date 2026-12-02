@@ -7,9 +7,20 @@ install.packages("devtools")
 devtools::install_dev_deps(upgrade = "never")
 ```
 
+## Choosing and handing off work
+
+From the repository root, **`Rscript dev/porting/next-task.R`** prints the next assignment. It uses base R and also works before installing the package or fetching Julia. The [porting map](dev/porting/porting-map.tsv) doubles as the work queue. Each row gives an observable behaviour, its design, the relevant Julia source and test, and the R test to write or extend. Some test paths name planned files. Julia paths start at the submodule root. Design, fixture and R test paths start at the R repository root.
+
+1. **Pick the work.** For a general request to continue, take the first unfinished task in file order whose `depends_on` tasks are fully verified and whose rows have no outstanding decision. Rows sharing a `task` form one assignment. If it is partly complete, work on its outstanding rows. For a named feature, use its row and prerequisites; if the requested change needs a policy choice, explain the choice to the maintainer.
+2. **Make progress inspectable.** Work from the row's acceptance criterion and design. Add assertions and run the checks below. Update each demonstrated row from `planned` to `verified` in the same change as its passing tests. A skipped test or a standalone solver probe leaves a row planned. If a task needs two separately reviewable changes, split it into ordered criteria and keep the unfinished part visible.
+3. **Handle a decision.** A `needs-decision` row names the question. A general continuation can proceed with the next independent task. When the maintainer decides, record the answer in [decisions.md](dev/porting/decisions.md), update that row's criterion to match, set its status to `planned`, and clear its `decision` field to `-`. Use the same process if implementation uncovers another difference from the pinned Julia behaviour.
+4. **Hand off.** Rerun the selector. For a one-task request, report the completed behaviour, check results and next assignment. For a request covering multiple tasks, repeat up to the requested stopping point. If only decisions remain, report the actual questions. Once every mapped behaviour is verified, compare the public constructors, variants, queries and examples against the design references and pinned tests. Add rows for any uncovered contract before claiming the port is complete.
+
+The map's row order breaks ties between independent tasks. `depends_on` contains comma-separated earlier **task** names, or `-`. Contributors can revise the order and split or add rows as they learn from the implementation. Keep progress in this file so a new session sees the same next assignment.
+
 ## Developing and checking a change
 
-1. For the first change, follow the [two-species food-web task](dev/porting/first-task.md). For subsequent work, choose the requested behaviour in the [porting map](dev/porting/porting-map.tsv). Read the linked Julia implementation and tests, the relevant [API specification](dev/design/r-api-proposal.md), [architecture](dev/design/implementation-architecture.md), and [decision record](dev/porting/decisions.md). The map gives paths relative to each repository.
+1. Open the selected task's design and inspect its Julia implementation and tests. The first two assignments have worked briefs for the [named food web](dev/porting/first-task.md) and the [default growth and feeding laws](dev/porting/default-laws.md).
 2. Edit the R source under `R/` and its test under `tests/testthat/`. For a new component, `usethis::use_r("component-name")` and `usethis::use_test("component-name")` create the paired files. Write public help in roxygen2 comments next to the function.
 3. Run the commands below. A reviewer can use the filter for the behaviour under review. Commit generated `man/` and `NAMESPACE` changes with the source that produced them.
 4. For a completed behaviour, update its map row and record any decision that affects observable results. Include the test and, where applicable, the [reference case](dev/reference/README.md). Add a `NEWS.md` entry for a user-visible change.

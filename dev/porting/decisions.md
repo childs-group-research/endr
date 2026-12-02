@@ -20,17 +20,19 @@ The [implementation architecture](../design/implementation-architecture.md) prop
 
 ## Reading the porting map
 
-The [initial map](porting-map.tsv) lists observable behaviours for early implementation and review. Julia paths are relative to the submodule root. R paths are relative to the R package root. A `planned` row names a proposed R API, test file and optional fixture. Mark a row `verified` once its R test passes against the cited expectation. A dash in the fixture column means the test can express the expected value directly.
+The [porting map](porting-map.tsv) gives the implementation order, prerequisites, acceptance criteria and test paths. For an R-specific choice, its Julia columns identify the reference behaviour and its R criterion states the intended difference. The [contributor workflow](../../CONTRIBUTING.md#choosing-and-handing-off-work) describes how to select, verify and hand off a task.
 
-Start with the [first implementation task](first-task.md). Build a named two-species food web through both composition forms and verify its structure. Default growth and feeding laws, followed by the two initial derivatives, belong to subsequent milestones.
+The first assignment builds a [named two-species food web](first-task.md) through both composition forms. The [second assignment](default-laws.md) resolves its default growth and feeding laws. Run `Rscript dev/porting/next-task.R` to find the current assignment.
 
 ## Decisions still open
 
-Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. Four draft R choices need review before implementing their affected behaviours.
+Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
 
 - Should linear feeding supply a default assimilation efficiency? [Feeding and producer growth](../design/component-reference.md#feeding-and-producer-growth)
 - Should symmetric random layer draws sample only pairs eligible in both directions? [Random layer draws](../design/interaction-layers.md#random-draws-and-effect-functions)
+- For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
 - Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
 - Should diversity measures applied to mixed species–nutrient solutions count species alone? [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
+- Should effective Shannon diversity be zero for an empty retained community? Julia's calculation returns one. [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
 
 Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.

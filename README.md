@@ -4,7 +4,7 @@
 
 ## Where to start
 
-- **To start implementation**, give a coding agent this request: “Implement the [first food-web task](dev/porting/first-task.md) and run its acceptance checks.” The brief gives the exact input, expected matrix, test files and stopping point.
+- **To start or resume development**, say **“Continue with the next implementation task.”** The agent reads the [ordered porting map](dev/porting/porting-map.tsv). You can see the same assignment with `Rscript dev/porting/next-task.R`. The [first food-web task](dev/porting/first-task.md) leads into [default model construction](dev/porting/default-laws.md), the grazer–alga derivatives, and then a full solver run.
 - To understand the models, open the [illustrated model guide (PDF)](dev/guide/ecological-dynamics-guide.pdf). The [standalone HTML](dev/guide/ecological-dynamics-guide.html) can also be downloaded and opened locally.
 - To see the proposed R syntax, read the [API proposal](dev/design/r-api-proposal.md). Its examples describe the intended interface.
 - For object ownership, equation evaluation and numerical solving, read the [implementation architecture](dev/design/implementation-architecture.md).
