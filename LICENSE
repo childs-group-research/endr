@@ -1,0 +1,6 @@
+The distribution licence for the original endport R package materials is pending
+a decision by the maintainers. This file is a placeholder for that decision.
+
+EcologicalNetworksDynamics.jl is a separate upstream project. Its licence is
+available in its repository at
+https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/9ee049a60d76cd62b7ebdaca43d29e2979253005/LICENSE

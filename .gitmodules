@@ -1,0 +1,3 @@
+[submodule "upstream/EcologicalNetworksDynamics.jl"]
+	path = upstream/EcologicalNetworksDynamics.jl
+	url = https://github.com/econetoolbox/EcologicalNetworksDynamics.jl.git

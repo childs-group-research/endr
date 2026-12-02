@@ -1,0 +1,641 @@
+---
+title: "Ecological network dynamics"
+subtitle: "A guide to the equations, model choices and simulation output in EcologicalNetworksDynamics.jl 0.3.2"
+abstract: "Choosing how producers grow and how consumers feed determines the base equations for a food web. A worked grazer–alga community connects those choices to actual biomass trajectories. The guide gives the units, data shapes and default values behind each term, the combinations supported by Julia, and practical checks for interpreting simulations."
+lang: en-GB
+toc: true
+toc-depth: 2
+number-sections: true
+execute:
+  enabled: false
+format:
+  html:
+    toc-location: left
+    toc-title: "In this guide"
+    embed-resources: true
+    html-math-method: mathml
+    theme: cosmo
+    mainfont: "Georgia, serif"
+    code-overflow: wrap
+    fontsize: 1.02em
+    linkcolor: "#00665e"
+  typst:
+    papersize: a4
+    fontsize: 10.3pt
+    mainfont: Libertinus Serif
+    section-numbering: 1.1.1
+    mathfont: STIX Two Math
+    monofont: DejaVu Sans Mono
+    linkcolor: "#00665e"
+    margin:
+      x: 21mm
+      y: 20mm
+    include-in-header:
+      text: |
+        #show raw: set text(size: 0.84em)
+        #show table: set text(size: 0.96em)
+        #set table.cell(breakable: false)
+        #show heading: set text(font: "Avenir Next", fill: rgb("#173b40"))
+        #set par(justify: false)
+---
+
+{{< pagebreak >}}
+
+# From a food web to a biomass trajectory
+
+An alga can grow in the absence of a grazer. A grazer can gain biomass only by eating, and some of what it eats never becomes grazer biomass. EcologicalNetworksDynamics.jl turns statements like these into rates of change. It assigns a biomass to each species, calculates the gains and losses at the current biomasses, then integrates those rates through time. A line on the resulting plot is the history of a population's **total biomass or biomass density**. The body mass of an individual is a separate input.
+
+This guide describes the public component models in **EcologicalNetworksDynamics.jl 0.3.2**. Start with the two-species calculation below. Use the model tree to choose a combination, the equation chapters to parameterize it, and the simulation chapter to run it in Julia and interpret the result. The final section explains how these same choices appear in the proposed R API. [Package paper](https://doi.org/10.1111/2041-210X.14497) · [Julia release](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/releases/tag/v0.3.2)
+
+## One producer, then a grazer
+
+Let $P(t)$ be algal biomass at time $t$. When algal biomass is low, each unit of algae adds new biomass at rate $r$. Crowding progressively reduces that rate. With a single producer, self-competition of one, and no other losses, logistic growth is
+
+$$
+\frac{dP}{dt}=rP\left(1-\frac{P}{K}\right).
+$$
+
+$K$ is a biomass scale, the carrying capacity. If $r=1$ per unit time, $K=1$ biomass unit and $P=0.5$, production is $0.25$ biomass units per unit time. At $P=K$, production is zero. Doubling $K$ would change the crowding term, while doubling $r$ would change the speed of growth at any given fraction of $K$. Once a consumer is introduced, $K$ still describes crowding, but the observed algal biomass can stay well below it.
+
+Now let $C(t)$ be grazer biomass. Give the grazer one resource and use the bioenergetic feeding law with Hill exponent one, preference one, and no predator interference. Half-saturation $H$ is the resource biomass at which feeding reaches half its ceiling. The grazer's assimilated biomass gain is $J$, its metabolic rate is $x$, its maximum assimilated gain relative to metabolism is $y$, and its assimilation efficiency is $e$. With zero background mortality, the two equations become
+
+$$
+J=Cxy\frac{P}{H+P},\qquad
+\frac{dP}{dt}=rP(1-P/K)-\frac{J}{e},\qquad
+\frac{dC}{dt}=J-xC.
+$$
+
+Take $H=0.5$, $x=0.2$ per unit time, $y=4$, $e=0.5$, and start with $P=0.5$, $C=0.1$. These are deliberately chosen teaching values. In particular, the ordinary package default for the Hill exponent is two.
+
+| At the start of the run | Biomass per unit time |
+|:---|---:|
+| Algal production | $1\times 0.5\times(1-0.5)=0.25$ |
+| Gain assimilated by the grazer | $0.1\times 0.2\times 4\times 0.5=0.04$ |
+| Algal biomass removed to supply that gain | $0.04/0.5=0.08$ |
+| Grazer metabolic loss | $0.2\times 0.1=0.02$ |
+| **Net change** | **Alga $+0.17$, grazer $+0.02$** |
+
+Both species initially increase. Later, a larger grazer population can remove algae faster than the algae grow. The grazer then declines once the remaining algae cannot cover its metabolic cost. For these parameters the grazer changes from gain to loss at $P=H/(y-1)=1/6$ when $C>0$. Its peak therefore occurs *after* the algal peak. Following the mechanism through the curves is more informative than interpreting their final values alone.
+
+![Algal and grazer biomasses from the Julia model above, sampled every 0.25 model time units. Food intake allows the grazer to keep increasing after the alga has begun to decline.](model-guide-figures/alga-grazer-trajectory.png){width=94% fig-alt="The green algal biomass peaks first. The orange dashed grazer curve peaks later, and both trajectories oscillate."}
+
+## Translate ecological data into indices
+
+For $S$ species the interaction matrix $A$ has $S$ rows and $S$ columns. The entry $A_{ij}=1$ means **species $i$ eats species $j$**. Thus a row lists a consumer's resources. With species ordered alga, grazer, the Julia expression `Foodweb([0 0; 1 0])` has one feeding link. Its lower-left entry is one. To answer “who eats the alga?”, read down the first column. A producer has an empty consumer row. A top species has an empty column. A species can be both a consumer and prey. A species eaten by itself has a diagonal link.
+
+A **state** is a quantity the solver integrates, such as grazer biomass. A **parameter** is supplied or calculated when building the model, such as carrying capacity. A **flux** is calculated from the current state and parameters, such as the $0.08$ units of algae removed per unit time above. A biomass trajectory gives the *sum* of several fluxes. A near-zero biomass derivative can arise when large gains and losses balance.
+
+Throughout the guide, each parameter has two kinds of dimension. Its **shape** tells you whether to supply one value, a vector by species, or a matrix by interaction. Its **physical dimensions** tell you which quantities can be added or multiplied. Use $U$ for the species biomass unit, $m$ for individual mass and $t_u$ for model time. A numerical `1.0` for a carrying capacity is in $U$, while a numerical `1.0` for mortality is in $1/t_u$. The package accepts numbers without unit metadata. Keep all biomasses on a common basis and use the same time unit for every rate within a run. [Graph input guide](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/docs/src/man/components.md) · [Model formulation in the package paper](https://doi.org/10.1111/2041-210X.14497)
+
+{{< pagebreak >}}
+
+# Choosing a base model and its extensions
+
+Every simulation combines **one producer-growth law** with **one community-wide feeding response**, together with metabolism and background mortality. Logistic growth represents the environment through crowding and a carrying capacity. Nutrient intake represents it through one or more changing nutrient pools. For feeding, select bioenergetic when maximum consumption is understood relative to metabolism, classic when you have attack rates and handling times, or linear when a proportional response over the biomass range of interest is appropriate.
+
+![Model dependency tree. Each growth law admits three feeding responses. Temperature-aware defaults select classic feeding in either branch. Non-trophic interaction layers require the logistic–classic branch.](model-guide-figures/model-family-tree.png){width=100% fig-alt="A food web branches to logistic growth or nutrient intake. Each branch has bioenergetic, classic and linear feeding alternatives. Temperature is available with classic feeding, and interaction layers on the logistic–classic branch."}
+
+## Which extensions fit which base?
+
+This table describes the public `default_model` workflow. The 0.3.2 simple-model guide calls the plain default classic. Both the resolver and its tests select bioenergetic for a web alone. “Temperature” means the package's coordinated temperature-dependent defaults. “Layers” means the four non-trophic interaction layers. Producer competition coefficients inside logistic growth are available independently of those layers.
+
+| Feeding response | With logistic growth | With explicit nutrient intake |
+|:---|:---|:---|
+| **Bioenergetic** | Plain default. Producer competition coefficients can be changed. | Default when a nutrient component is supplied. Adds dynamic nutrient pools. |
+| **Classic** | Explicit classic, temperature, any subset of the four layers, or temperature and layers together. Producer competition coefficients can also be changed. | Explicit classic or classic with temperature. Nutrient pools supply the resource limitation. |
+| **Linear** | Explicit linear response and an explicit efficiency component. Producer competition coefficients can be changed. | Explicit linear response, efficiency, and nutrient inputs. |
+
+A full layer conflicts with bioenergetic feeding, linear feeding and nutrient intake. A temperature request through `default_model` conflicts with an explicit bioenergetic or linear response. The component framework also supports manual builds: temperature is a scalar which an individually selected temperature-scaled rate can consume. Manually attaching it does not create a published temperature-calibrated bioenergetic or linear feeding law. Mass scaling, raw parameter overrides, measured versus random food webs, and simulation settings are separate choices common to the combinations above, subject to each parameter's dependencies. [Default selection](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/default_model.jl) · [Feeding conflicts](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/functional_responses.jl) · [Growth conflicts](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/producer_growth.jl)
+
+### What each branch needs
+
+A food web supplies the feeding links and the producer/consumer masks. Both growth laws use those masks. Feeding laws use the same links to align their parameter matrices. The following rows are additive: choose one growth row and one feeding row, then supply metabolism and mortality for the species budget. A default model fills the missing pieces.
+
+| Component | Quantities it needs |
+|:---|:---|
+| Logistic growth | Producer growth rates and carrying capacities, and producer–producer competition coefficients. |
+| Nutrient intake | Producer growth rates, nutrient nodes, supply and turnover per nutrient, and producer-by-nutrient content and half-saturation. The run also needs initial nutrient concentrations. |
+| Bioenergetic feeding | Preferences and efficiencies on feeding links, a shared Hill exponent, consumer maximum consumption, half-saturation densities, and intraspecific interference. Metabolic rate sets the feeding ceiling. |
+| Classic feeding | Consumer body masses, preferences, efficiencies, attack rates and handling times, a shared Hill exponent, and intraspecific interference. |
+| Linear feeding | Consumer consumption rates, link preferences and efficiencies. In Julia 0.3.2, supply efficiency separately. |
+
+Measured rates can be entered directly. Choosing a mass-scaled recipe introduces dependencies on individual body mass and, for class-specific coefficients, metabolic class. Choosing a temperature-scaled recipe also introduces temperature. Activating a non-trophic layer adds its topology and intensity, a response function where applicable, and the layer's body-mass and metabolic-class prerequisites. Thus the same base equation can take either measured or derived parameter values. [Growth components](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/producer_growth.jl) · [Response components](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/functional_responses.jl)
+
+## Choose the Julia components
+
+The following are alternative model builds using the same food web. In this example species 1 is an alga and species 2 is a grazer. The last build illustrates facilitation by the grazer of the producer. Facilitation, interference, refuge and competition act on different quantities, as shown in the growth and layers chapter.
+
+```julia
+using EcologicalNetworksDynamics
+fw = Foodweb([0 0; 1 0])
+
+ordinary = default_model(fw)
+classic  = default_model(fw, ClassicResponse())
+linear   = default_model(fw, LinearResponse(), Efficiency(0.5))
+nutrient = default_model(fw, Nutrients.Nodes(2))
+warm     = default_model(fw, Temperature(298.15))
+warm_n   = default_model(fw, Temperature(298.15), Nutrients.Nodes(2))
+aided    = default_model(fw, Facilitation.Layer(; A = [0 0; 1 0], I = 0.3))
+```
+
+A constructor such as `ClassicResponse()` brings its own default child components. Supplying that constructor explicitly keeps its ordinary attack and handling recipes. For a temperature experiment, build `default_model(fw, Temperature(T))` at each temperature so that the resolver selects the temperature-dependent attack and handling rates. Similarly, `NutrientIntake()` has its own growth recipe, whereas a nutrient-node input lets the resolver choose the temperature-aware growth rate. For example, compare `default_model(fw, Temperature(293.15))` with `default_model(fw, Temperature(298.15))` to isolate a five-kelvin difference on the same rate recipes. Comparing a plain web with a warm web would also change the feeding law. Use `components(m)` to see what was built and inspect the actual parameter arrays before interpreting differences. The runnable output chapter shows how to initialize nutrient states. [Tested component selection](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/test/user/05-default_model.jl)
+
+## If the food web itself is unknown
+
+A measured food web fixes $A$. The package also provides two structural models for drawing $A$. A structural model sets *who can eat whom*. The differential equations operate on the resulting network exactly as they do on a measured one. Define connectance $C_A=L/S^2$, where $L=\sum_{ij} A_{ij}$ counts directed feeding links. The denominator includes the diagonal. All ranks, niche coordinates, probabilities, and connectances below are dimensionless.
+
+- **Cascade model.** Give each species an independent rank drawn uniformly on $(0,1)$. A higher-ranked species eats a lower-ranked species with probability $p=2C_A S/(S-1)$ for $S>1$. This gives $S(S-1)/2$ candidate directed pairs and expected connectance $C_A$. A prescribed $C_A$ must be at most $(S-1)/(2S)$. The ordering prevents loops and cannibalism.
+- **Niche model.** Draw one niche coordinate $n_i$ uniformly on $(0,1)$ for each species. At $0<C_A<1/2$, draw $z_i$ from a beta distribution with parameters $1$ and $1/(2C_A)-1$, and set the feeding-range width $v_i=n_i z_i$. Draw its centre uniformly between $v_i/2$ and $n_i$. The consumer eats every species whose coordinate lies strictly inside the interval of width $v_i$ around the centre. The implementation sets the smallest species' range to zero. Other species may include themselves or each other within their ranges.
+- **Constrained draws.** `Foodweb(:niche; S=20, C=0.1)` and `Foodweb(:cascade; S=20, C=0.1)` retry until the result lies within tolerance. Niche also accepts a target link count `L`. The default tolerance is $0.1C_A$ or $\operatorname{round}(0.1L)$, respectively. The default construction rejects disconnected webs and permits cycles where the generator admits them. To study parameter effects on one community, create the food-web blueprint once and reuse it across runs. [Julia structural model algorithms](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/structural_models.jl) · [Food-web guide](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/docs/src/man/foodwebs.md)
+
+
+{{< pagebreak >}}
+
+# Feeding, body size and temperature
+
+Consider a grazer eating an alga. Three quantities determine how their biomasses change. How much alga does the grazer remove per unit time? What fraction becomes grazer biomass? How much does the grazer lose through its own metabolism and mortality? The three feeding models in EcologicalNetworksDynamics.jl 0.3.2 make different assumptions about the first two quantities. All three feed into the same species biomass budget.
+
+## A biomass budget for one feeding link
+
+Let $S$ be the number of species, $B_i(t)$ the biomass of species $i$, and $A_{ij}=1$ when $i$ eats $j$. Row $i$ of the food web lists the resources of $i$, denoted $R_i$. Column $i$ lists its predators, denoted $C_i$. A producer has an empty resource set. In this convention the arrow $i\to j$ points from consumer to resource, while consumed biomass flows from $j$ to $i$.
+
+Define $Q_{ij}$ as the **gross biomass removed from resource $j$ by consumer $i$ per unit time**. Its contribution to grazer gain is $e_{ij}Q_{ij}$, with assimilation efficiency $e_{ij}$ between zero and one. Write $G_i$ for the producer-growth contribution, in biomass per time, and set it to zero for consumers. In the absence of additional non-trophic layers the complete species equation is
+
+$$
+\frac{dB_i}{dt}
+= G_i
++ \sum_{j\in R_i} e_{ij} Q_{ij}
+- \sum_{k\in C_i} Q_{ki}
+- x_i B_i - d_i B_i .
+$$
+
+Here $x_i$ is the mass-specific metabolic loss rate and $d_i$ the background mortality rate. Summing the equation over all species shows that predation costs the community $\sum_{i,j}(1-e_{ij})Q_{ij}$ per unit time. A falling resource and a more slowly rising consumer are compatible with this mass balance even before respiration or other losses enter. The source applies competition for space to $G_i+\sum_j e_{ij}Q_{ij}-x_iB_i$ before subtracting losses to predators and background mortality. [Biomass equation](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/dudt.jl) · [Gain and loss on each feeding link](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/consumption.jl) · [Metabolism and natural mortality](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/metabolic_loss.jl)
+
+### Reading the dimensions
+
+Let $U$ be the unit of population biomass **or biomass density** used for every species, $m$ the unit of individual body mass, and $t_u$ the unit of model time. For example, $U$ could be grams of carbon per square metre and $m$ grams of carbon per individual. Scaled biomass and mass are also possible. The Julia implementation stores numerical values without assigning those physical units. The dimensional assignments below follow from the equations. If individual masses are expressed as ratios to a reference mass, take $m=1$ in these assignments.
+
+| Symbol | Julia component or meaning | Shape and support | Dimensions |
+|---|---|---|---|
+| $B_i$, $M_i$ | Population biomass and individual `BodyMass` | Each length $S$ | $U$, $m$ respectively |
+| $t$, $G_i$, $Q_{ij}$ | Time, producer biomass production, biomass removal | Scalar, species vector, feeding links | $t_u$, $U/t_u$, $U/t_u$ |
+| $A_{ij}$, $w_{ij}$ | `Foodweb`, `ConsumersPreferences` | $S\times S$. Weights are nonnegative on feeding links. Each of $n_i$ resources receives weight $1/n_i$ by default. | Dimensionless |
+| $e_{ij}$ | `Efficiency`, assimilated fraction of intake | $S\times S$, feeding links. Miele values are 0.45 when the resource is a producer and 0.85 when it is a consumer. | Dimensionless |
+| $r_i$, $K_i$ | `GrowthRate`, `CarryingCapacity` | Species vectors, applied to producers. $K_i$ enters logistic growth. | $t_u^{-1}$, $U$ |
+| $x_i$, $d_i$ | `Metabolism`, `Mortality` | Each length $S$. Plain defaults give producers zero metabolic loss and every species zero background mortality. | $t_u^{-1}$ |
+| $y_i$ | `MaximumConsumption`, maximum bioenergetic gain relative to metabolic rate | Length $S$, consumers | Dimensionless |
+| $h$ | `HillExponent`, response-shape exponent | One scalar shared by classic or bioenergetic consumers, default 2 | Dimensionless |
+| $H_i$ | `HalfSaturationDensity`, resource density scale | Length $S$, bioenergetic consumers, default 0.5 | $U$ |
+| $c_i$ | `IntraspecificInterference`, effect of own biomass on feeding | Length $S$, classic or bioenergetic consumers, default 0 | $U^{-1}$ |
+| $a_{ij}$ | `AttackRate`, classic attack coefficient | $S\times S$, feeding links | $m/(t_u U^h)$ |
+| $\tau_{ij}$ | `HandlingTime`, classic handling time per unit consumed mass | $S\times S$, feeding links | $t_u/m$ |
+| $\alpha_i$ | `ConsumptionRate`, linear feeding slope | Length $S$, consumers, default 1 | $1/(t_u U)$ |
+
+The source accepts raw preference weights and multiplies by them directly. A unit row sum is the interpretation of a predator allocating fractions of its foraging effort. Scalar inputs for link parameters fill existing feeding links, and a scalar consumer rate fills consumers. Choosing a different $h$ changes the physical dimensions of the classic attack coefficient. An attack coefficient measured with $h=1$ needs a fresh calibration if used with $h=2$. [Feeding components](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/functional_responses.jl) · [Preference inputs](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/consumers_preferences.jl) · [Assimilation inputs](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/efficiency.jl)
+
+## Three choices for feeding
+
+### Bioenergetic feeding with a metabolic ceiling
+
+For consumer $i$ on resource $j$, define the dimensionless feeding response $F_{ij}$, the assimilated gain $e_{ij}Q_{ij}$ and the gross removal $Q_{ij}$ by
+
+$$
+F_{ij}=\frac{w_{ij} B_j^h}
+ {H_i^h(1+c_iB_i)+\sum_{k\in R_i}w_{ik}B_k^h},
+\qquad
+e_{ij}Q_{ij}=B_i x_i y_i F_{ij},
+\qquad
+Q_{ij}=\frac{B_i x_i y_i F_{ij}}{e_{ij}} .
+$$
+
+These expressions apply to feeding links. Set the flux on absent links to zero. Use $e_{ij}>0$ on feeding links for this law, since the resource-loss equation divides by it. For a consumer with one resource, $w=1$, $c=0$ and $h>0$, resource biomass $B_j=H_i$ gives half its maximum gain. The maximum assimilated gain per unit consumer biomass is $x_i y_i$. More than one resource contributes to the common denominator, so changing the abundance of one prey alters intake from another. With $h=1$ and no interference the single-prey response saturates smoothly (type II). With $h>1$ it rises slowly when prey are rare, then more steeply, then saturates (type III). The equations here use the nonnegative ecological state. Julia takes absolute values of resource biomass before noninteger powers. [Bioenergetic response](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/functional_response.jl) · [Feeding flux](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/consumption.jl)
+
+This is the response selected by `default_model(Foodweb(...))` for a plain food web. In the usual bioenergetic convention time is scaled to a reference producer's growth. If that producer grows at $r_{\mathrm{ref}}$ per physical time unit, a scaled interval $\Delta t$ represents $\Delta t/r_{\mathrm{ref}}$ physical time units. For example, with a reference rate of 0.25 per day, ten scaled time units span forty days. The numeric Julia time axis acquires this meaning from the chosen rates. [Default selector](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/default_model.jl) · [Package paper, sections 2.1–2.2](https://doi.org/10.1111/2041-210X.14497)
+
+### Classic feeding with attack and handling
+
+Classic feeding describes resource acquisition by an individual consumer. Define $D_i$ as the competition for that individual's time between searching and handling prey. With no non-trophic layers the equations are
+
+$$
+D_i=1+c_iB_i+\sum_{k\in R_i}w_{ik}a_{ik}\tau_{ik}B_k^h,
+\qquad
+F_{ij}=\frac{w_{ij}a_{ij}B_j^h}{M_iD_i},
+\qquad
+Q_{ij}=B_iF_{ij}.
+$$
+
+Here $F_{ij}$ is the rate of gross consumption per unit consumer biomass, in $t_u^{-1}$. Dividing by $M_i$ converts individual intake to a mass-specific rate. The running sum contains a separate handling coefficient for every resource. With one prey, $w=1$, no interference, and positive attack and handling coefficients, the gross intake per consumer biomass tends to $1/(M_i\tau_{ij})$ at high prey density. Its half-maximum occurs at $B_j=(a_{ij}\tau_{ij})^{-1/h}$. The slopes at low density and the ceiling at high density are therefore governed by different parameters. The classic formulation supports a physical time axis when its rates, masses and handling times are calibrated to a common system of units. [Classic response and multiplex modification](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/functional_response.jl) · [Package paper](https://doi.org/10.1111/2041-210X.14497)
+
+For fixed biomass and response parameters, reducing efficiency in the classic law reduces consumer gain while keeping gross removal fixed. In the bioenergetic law, the consumer has a fixed potential gain from $x_i y_i F_{ij}$, and lower efficiency increases the resource removal required for that gain. This difference matters when comparing treatments that vary assimilation efficiency. [Flux dispatch by response](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/consumption.jl)
+
+### Linear feeding at low resource density
+
+The linear option uses a per-consumer coefficient $\alpha_i$. Its equations are
+
+$$
+F_{ij}=w_{ij}\alpha_i B_j,
+\qquad Q_{ij}=B_i w_{ij}\alpha_i B_j,
+\qquad \text{assimilated gain}=e_{ij}Q_{ij}.
+$$
+
+Doubling either population doubles its contribution to gross transfer when the other is held fixed. There is no saturation scale, handling time or Hill exponent. This is the mass-action, type I option for a range of resource densities where a proportional response is sensible.
+
+In the 0.3.2 outer API, `LinearResponse()` declares preferences and consumption rate as dependencies. The actual gain calculation also indexes an efficiency matrix, and the empty rate container starts with the efficiency field unset. Supply `Efficiency(:Miele2019)` or a raw efficiency when assembling a linear Julia model, for example `default_model(fw, LinearResponse(), Efficiency(0.5))`. The proposed R constructor includes efficiency by default. [Linear blueprint](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/functional_responses.jl) · [Linear equation](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/functional_response.jl) · [Consumption equation](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/consumption.jl) · [Empty rate container](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/biological_rates.jl)
+
+### A break-even resource level for a grazer
+
+Suppose the grazer eats only algae, its feeding preference is one, it has no predators, and interference is absent. What resource biomass would allow it to maintain itself? Divide the biomass equation by positive grazer biomass. The grazer increases if assimilated intake per unit grazer biomass exceeds its own per-capita loss rate $\ell=x+d$. For positive parameters and $h>0$, solving this inequality gives three break-even algal densities.
+
+| Feeding law | Break-even algal biomass $B_*$ | When the threshold exists |
+|---|---|---|
+| Bioenergetic | $H[\ell/(xy-\ell)]^{1/h}$ | Maximum assimilated rate $xy$ exceeds $\ell$. |
+| Classic | $[M\ell/\{a(e-M\tau\ell)\}]^{1/h}$ | Maximum assimilated rate $e/(M\tau)$ exceeds $\ell$ for positive handling time. |
+| Linear | $\ell/(e\alpha)$ | $e\alpha>0$. |
+
+Above $B_*$ the grazer grows. Below it the grazer declines. If the maximum achievable feeding gain is below the loss rate, adding prey alone cannot reverse the decline. These thresholds describe the sign of the instantaneous grazer slope with other conditions held fixed. They say nothing by themselves about the stability of the two-species trajectory.
+
+## Obtaining trait values from a web
+
+### Trophic level and individual mass
+
+With $n_i=|R_i|$, the source forms an equal-weight diet matrix $P_{ij}=A_{ij}/n_i$ for consumers and a zero row for each producer. For a web without self-feeding and with an invertible $I-P$, trophic levels $L_i$ satisfy
+
+$$
+(I-P)\mathbf L=\mathbf 1 .
+$$
+
+Thus producers have $L_i=1$, consumers feeding only on producers have $L_i=2$, and an omnivore feeding equally on producers and on those consumers has $L_i=2.5$. The calculation uses the topology with equal diet shares regardless of any later `ConsumersPreferences` values. With trophic mass ratio $Z$, `BodyMass(; Z=...)` sets the numerical mass $M_i=Z^{L_i-1}$ in units where basal mass is one. The default $Z=10$ yields masses 1, 10 and 100 for three successive levels in a chain. Measured masses can be supplied directly. [Trophic-level calculation](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/measures/structure.jl) · [Mass calculation](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/foodwebs.jl) · [Mass blueprint](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/body_mass.jl)
+
+**Self-feeding and closed cycles in this version.** The implemented matrix has off-diagonals $D_{ij}=-P_{ij}$ and diagonals $D_{ii}=1+P_{ii}$. It calculates $D^{-1}\mathbf 1$ when the determinant is nonzero and $D^+\mathbf 1$ (Moore–Penrose pseudoinverse) otherwise. A single species feeding only on itself therefore receives a level of $1/2$. Closed consumer cycles may also lack the usual interpretation in terms of distance from basal production. Inspect derived masses in such webs before using mass-scaled feeding or loss rates. [Actual diagonal and singular-matrix handling](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/measures/structure.jl)
+
+### Allometric and temperature-dependent rates
+
+Allometry lets a measured property of an individual, particularly mass, inform several difficult-to-measure ecological rates. Let $g(i)$ denote species $i$'s metabolic class, one of producer, invertebrate or ectotherm (vertebrate consumer). The default classifies all consumers as invertebrates. For a node parameter $v_i$ and a feeding-link parameter $v_{ij}$, the implemented forms are
+
+$$
+v_i=A_{g(i)}M_i^{b_{g(i)}}\Theta(E,T),\qquad
+v_{ij}=A_{g(i)}M_i^{b_{g(i)}}M_j^{q_{g(j)}}\Theta(E,T).
+$$
+
+Here $A_g$ is the prefactor for a class, unrelated to the adjacency matrix. The dimensionless powers $b$ and $q$ are the source and target mass exponents (`b` and `c` in Julia's allometry arguments). Each recipe uses the output parameter's units after multiplication. If masses carry physical units $m$, the prefactor therefore has units $[v]m^{-b}$ for a node or $[v]m^{-b-q}$ for a link with the specified exponents. This explains why an allometric coefficient fitted with masses in grams must be converted before using masses expressed in milligrams. The prefactors in the presets below assume their original numerical mass scale. [Allometry expansion](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/allometry.jl) · [Supported metabolic classes](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/metabolic_class.jl)
+
+The optional multiplier at constant absolute temperature $T$ is
+
+$$
+\Theta(E,T)=\exp\!\left[\frac{E}{k_{\mathrm{B}}}\left(\frac{1}{T}-\frac{1}{T_0}\right)\right],
+\quad T_0=293.15\;\mathrm{K},\quad
+k_{\mathrm{B}}=8.617\times10^{-5}\;\mathrm{eV}\,\mathrm{K}^{-1}.
+$$
+
+$T$ and signed activation energy $E$ are scalars, in kelvin and eV. At $T=T_0$ the multiplier equals one. Above $T_0$ it exceeds one for a negative $E$, and falls below one for a positive $E$. With temperature scaling absent, use $\Theta=1$. The component sets a constant environmental temperature for a build. Enter 293.15 for 20 °C. [Boltzmann multiplier](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/temperature_dependent_rates.jl) · [Temperature component](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/temperature.jl)
+
+**Coefficient values in 0.3.2.** Each entry gives the unscaled expression for a species or feeding link. Multiply the Binzer entries by the indicated temperature multiplier. Entries restricted to a role are evaluated on that role. Producer metabolic rate is zero in these presets.
+
+| Parameter and preset | Producer or producer resource | Consumer or consumer resource | $E$ (eV) |
+|---|---|---|---|
+| $r_i$, Miele | $M_i^{-0.25}$ | Outside producer mask | — |
+| $d_i$, Miele (optional) | $0.0138 M_i^{-0.25}$ | $0.0314 M_i^{-0.25}$ | — |
+| $x_i$, Miele | 0 | $0.314 M_i^{-0.25}$ invertebrate, $0.88 M_i^{-0.25}$ ectotherm | — |
+| $y_i$, Miele | Outside consumer mask | 8 invertebrate, 4 ectotherm | — |
+| $a_{ij}$, Miele | For a producer resource, $50 M_i^{0.45}$ | For a consumer resource, $50 M_i^{0.45}M_j^{0.15}$ | — |
+| $\tau_{ij}$, Miele | All links use $0.3 M_i^{-0.48}M_j^{-0.66}$ | Same | — |
+| $r_i$, Binzer | $\exp(-15.68) M_i^{-0.25}$ | Outside producer mask | $-0.84$ |
+| $K_i$, Binzer | $3 M_i^{0.28}$ | Outside producer mask | $+0.71$ |
+| $x_i$, Binzer | 0 | $\exp(-16.54)M_i^{-0.31}$ | $-0.69$ |
+| $a_{ij}$, Binzer | All links use $\exp(-13.1)M_i^{0.25}M_j^{-0.8}$ | Same | $-0.38$ |
+| $\tau_{ij}$, Binzer | All links use $\exp(9.66)M_i^{-0.45}M_j^{0.47}$ | Same | $+0.26$ |
+
+The Miele attack formula treats producers as sessile and consumers as mobile. The Binzer attack and handling coefficients share the same exponents across resource classes. The ordinary default gives $K=1$ on producers and $d=0$ on all species. The optional Miele mortality formula enters only when explicitly requested. Parameter recipes calculate values as the model is built. To compare different environmental temperatures using temperature-scaled rates, build a model for each temperature. [Growth rate](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/growth_rate.jl) · [Carrying capacity](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/carrying_capacity.jl) · [Metabolism](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/metabolism.jl) · [Mortality](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/mortality.jl) · [Maximum consumption](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/maximum_consumption.jl) · [Miele attack and handling](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/functional_response.jl) · [Binzer attack](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/attack_rate.jl) · [Binzer handling](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/handling_time.jl)
+
+
+
+{{< pagebreak >}}
+
+# Producer growth, nutrients and non-trophic interactions
+
+An alga builds biomass from resources outside the species food web. A grazer gains biomass by consuming some of that alga. To explain the alga's trajectory, begin with its **production** $G_i$, measured in biomass per unit time. Subtract what grazers eat, metabolic losses and natural mortality to obtain its observed change in biomass. Julia offers two choices for $G_i$. Logistic growth describes crowding with a carrying capacity. Nutrient intake adds explicit environmental resource pools, allowing the model to predict both production and resource depletion. [Producer growth functions](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/producer_growth.jl) · [Biomass balance](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/dudt.jl)
+
+Throughout, $S$ is the number of species, $\mathcal P$ the set of producers, $P$ their count, and $n$ the number of nutrient pools. Species biomass $B_i$ has a common unit $U$, such as grams of biomass per square metre. Time has unit $t_u$, such as days. Nutrient $\ell$ has unit $U_\ell$, such as grams of nitrogen per square metre. These units follow from the equations and the user's choice of measurement scale.
+
+## Logistic production
+
+Start with one producer and a growth rate $r_i$. At low biomass, each unit of biomass produces roughly $r_i$ new units per unit time. In a crowded stand, the same biomass produces less. With several producers, the crowding experienced by species $i$ is the weighted sum $B_i^{\mathrm{eff}}=\sum_{j\in\mathcal P}\beta_{ij}B_j$. Julia evaluates
+
+$$
+G_i = r_i B_i\left(1-\frac{B_i^{\mathrm{eff}}}{K_i}\right),\qquad i\in\mathcal P.
+$$
+
+Consumers have $G_i=0$. For producers, production is positive below $B_i^{\mathrm{eff}}=K_i$, zero at that threshold and negative above it, assuming positive $B_i$ and $r_i$. The default coefficients give $B_i^{\mathrm{eff}}=B_i$. With a single producer, unit self-competition and no other biomass flows, the positive equilibrium is $K_i$. Continuing grazing or mortality can hold the population below $K_i$. [Logistic equation](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/producer_growth.jl) · [Logistic constructor](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/producer_growth.jl)
+
+| Quantity | Shape and units | Meaning and usual default |
+|---|---|---|
+| $B_i$ | $S$-vector, $U$ | Species biomasses. The user supplies initial values. |
+| $r_i$ | $S$-vector, $t_u^{-1}$ | Intrinsic producer growth rate. Ordinary defaults use the Miele mass scaling for producers. Consumers have zero entries. |
+| $K_i$ | $S$-vector on producers, $U$ | Biomass scale for crowding. Ordinary default 1 for each producer. Use positive $K_i$ when evaluating the formula. |
+| $\beta_{ij}$ | $S\times S$, dimensionless | Effect of producer $j$ on producer $i$. Nonnegative entries on producer pairs. Defaults to 1 for self-competition and 0 for other pairs. |
+| $B_i^{\mathrm{eff}}$, $G_i$ | Species-indexed, $U$ and $U/t_u$ | Effective crowding and instantaneous production. Both depend on the current state. |
+
+Scalar inputs for $r$ and $K$ fill producer entries. A scalar for $\beta$ fills the whole producer-by-producer block. Request a diagonal pattern explicitly when self-competition is the only effect wanted. In Julia the coefficient matrix is `m.producers.competition.matrix`. A model with temperature can use Binzer rules for both $r$ and $K$. [Competition coefficients](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/producers_competition.jl) · [Default selection](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/default_model.jl)
+
+## Nutrient-limited production
+
+Imagine a producer that requires both nitrogen and phosphorus. Raising nitrogen only helps while nitrogen is limiting. For each producer–nutrient pair, Julia computes the dimensionless saturation fraction
+
+$$
+v_{i\ell}=\frac{N_\ell}{N_\ell+k_{i\ell}},\qquad
+v_{i\ell}=0\ \text{when }N_\ell=k_{i\ell}=0.
+$$
+
+With positive $k_{i\ell}$ the fraction is $1/2$ at $N_\ell=k_{i\ell}$ and approaches 1 as availability increases. With $k_{i\ell}=0$ it equals 1 for every positive $N_\ell$. Each producer grows according to its **smallest** fraction (Liebig limitation). Its total production and the change in each nutrient pool are
+
+$$
+G_i = r_i B_i\min_{\ell=1,\ldots,n}v_{i\ell},\qquad i\in\mathcal P,
+$$
+
+$$
+\frac{\mathrm d N_\ell}{\mathrm d t}
+  = D_\ell(s_\ell-N_\ell)-\sum_{i\in\mathcal P}q_{i\ell}G_i .
+$$
+
+The first term replenishes a pool below its supply concentration and removes nutrient from a pool above it. With $D_\ell>0$ and zero uptake, $N_\ell$ tends to $s_\ell$. The second term converts biomass production to nutrient uptake. Its unit is $(U_\ell/U)(U/t_u)=U_\ell/t_u$. Production $G_i$ already includes $B_i$ once. Version 0.3.2 corrected an extra factor of producer biomass in this equation. The balance omits recycling of mortality and unassimilated consumption into the nutrient pools. [Growth and uptake](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/producer_growth.jl) · [Version 0.3.2 correction](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/CHANGELOG.md)
+
+| Quantity | Shape and units | Julia name and interpretation |
+|---|---|---|
+| $N_\ell$ | $n$-vector, $U_\ell$ | Dynamic availability. Supply initial amounts using the simulation argument `N0`. |
+| $D_\ell$ | $n$-vector, $t_u^{-1}$ | `turnover`. Rate of return toward the supply level. Default 0.25. |
+| $s_\ell$ | $n$-vector, $U_\ell$ | `supply`. Environmental supply **level**. Replenishment flux also depends on turnover and current concentration. Default 4. |
+| $q_{i\ell}$ | $P\times n$, $U_\ell/U$ | `concentration`. Nutrient used per biomass unit produced. Default 0.5. |
+| $k_{i\ell}$ | $P\times n$, $U_\ell$ | `half_saturation`. Half-saturation constant of producer $i$ for nutrient $\ell$. Default 0.15. |
+
+Use producer order for the rows of the two matrices. For species ordered as *grazer, alga, diatom*, row 1 is alga. If the inputs otherwise leave nutrient nodes unspecified, the ordinary intake recipe creates one nutrient per producer. **Every producer draws on the common pools.** The topology connects each producer to every nutrient, and the minimum is taken over every nutrient even if a particular uptake coefficient is zero. Setting $q_{i\ell}=0$ removes that producer's draw on that pool. Its saturation fraction still participates in the growth law. [Public defaults](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/producer_growth.jl) · [Nutrient nodes and edges](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/nutrients/nodes.jl) · [Producer-by-nutrient shape](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/nutrients/concentration.jl)
+
+### A nutrient equilibrium you can check by hand
+
+Give one alga one nutrient, no grazer, zero metabolism, and per-capita natural mortality $d$. At a positive equilibrium $rN^*/(N^*+k)=d$ balances per-capita growth against mortality. Substitution in the two balance equations gives
+
+$$
+N^*=\frac{dk}{r-d},\qquad
+B^*=\frac{D(s-N^*)}{qd}.
+$$
+
+These positive values require $r>d>0$, $q,k,D>0$, and $s>N^*$. Holding rates fixed, extra supply increases equilibrium **producer biomass** while the surviving producer holds the nutrient at its break-even concentration $N^*$. When supply falls below $N^*$, even the replenished pool cannot sustain the producer. Under the standard extinction rule the biomass eventually reaches its extinction threshold and the nutrient tends to the supply level. A flat nutrient trace thus has two possible readings. Check whether the producer survives.
+
+The upstream regression example uses $r=1$, $d=0.5$, $k=1$, $D=0.25$, $s=5$, and $q=0.1$. It gives $N^*=1$ and $B^*=20$. At that point production and mortality are both 10 biomass units per time. Nutrient replenishment and uptake are both 1 nutrient unit per time. Lowering $s$ to $0.5$ leaves the producer unable to replace its losses. The Julia test checks both outcomes. Running the code below on the supplied 0.3.2 source gives final algal biomass 20.0000 and available nutrient 1.0000 to four decimals. [One-producer equilibrium test](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/test/exp/1nutrient1producer.jl)
+
+```julia
+using EcologicalNetworksDynamics
+
+fw = Foodweb(zeros(Int, 1, 1))
+intake = NutrientIntake(1; r = [1.0], turnover = 0.25, supply = 5.0,
+                        concentration = 0.1, half_saturation = 1.0)
+m = default_model(fw, intake, Mortality([0.5]))
+sol = simulate(m, [1.0], 2000; N0 = [5.0])
+B_end = sol.u[end][get_species_indices(sol)]
+N_end = sol.u[end][get_nutrients_indices(sol)]
+```
+
+## Four additional ways species affect one another
+
+A grazer eating an alga transfers biomass. A plant shading a neighbour, facilitating its recruitment or sheltering prey changes a rate. Julia represents these effects with **non-trophic layers**. Each layer has a binary species-by-species matrix, a strength and, for three layers, a configurable response function. In a complete public model all four layers require the classic feeding response and logistic producer growth. Any subset of the four can coexist, with temperature-dependent parameters if desired. The growth implementation contains a facilitation path for nutrients, but the public component framework explicitly disallows combining nutrient intake with a non-trophic layer. [Declared response conflicts](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/functional_responses.jl) · [Growth conflicts](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/producer_growth.jl) · [Miele et al. model](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1007269)
+
+Let $L^{(m)}_{ki}=1$ if actor $k$ exerts interaction $m$ on recipient $i$. Add the current biomasses of its incoming actors and multiply by the intensity $I_m$:
+
+$$
+u_i^{(m)}=I_m\sum_{k=1}^{S} L^{(m)}_{ki}B_k .
+$$
+
+The **column** for receiver $i$ is summed. In the logistic competition matrix $\beta_{ij}$ the **row** identifies the receiver. These two matrix conventions matter when entering data.
+
+| Layer | Eligible actor → recipient, excluding self-links | Default random symmetry |
+|---|---|---|
+| Facilitation | Any species → producer | Directed |
+| Refuge | Producer → species with at least one predator | Directed |
+| Interference | Consumer → consumer sharing at least one prey species with the actor | Symmetric |
+| Competition for space | Producer → producer | Symmetric |
+
+$L^{(m)}$ is $S\times S$ and dimensionless. Each active layer has one nonnegative scalar intensity, with default 1. With the built-in functions $I_m$ has dimension $U^{-1}$ and $u_i^{(m)}$ is dimensionless. An absent layer contributes zero. Changing biomass units requires rescaling a numerical intensity to preserve the same effect. By comparison, the coefficients $\beta_{ij}$ are relative weights in a biomass sum and have unit 1. [Layer eligibility](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/nontrophic_interactions.jl) · [Default effects and symmetry](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/nontrophic_layers/main.jl)
+
+### Where the four effects enter the derivative
+
+**Facilitation** replaces $r_i$ by $\widetilde r_i=r_i(1+u_i^{(\mathrm{fac})})$ in logistic growth. For a producer below capacity, increasing facilitator biomass increases production. When its crowding factor is already negative, the same multiplication increases the magnitude of its negative growth term.
+
+**Refuge** replaces $a_{ij}$ by $\widetilde a_{ij}=a_{ij}/(1+u_j^{(\mathrm{ref})})$ for each consumer $i$ attacking prey $j$. Protection follows the prey. The modified attack coefficient appears in both the numerator and the shared handling denominator. Once that prey requires less handling, feeding on the consumer's other prey can change as well.
+
+**Interference** adds $u_i^{(\mathrm{int})}$ to consumer $i$'s shared feeding denominator. The recipient's own intraspecific term $c_iB_i$ remains present. With $R_i$ the prey of consumer $i$, define its combined denominator factor $\widetilde D_i$. The full classic response is
+
+$$
+\widetilde D_i=1+c_iB_i+u_i^{(\mathrm{int})}
+      +\sum_{k\in R_i}w_{ik}\widetilde a_{ik}\tau_{ik}B_k^h ,
+\qquad
+F_{ij}=\frac{w_{ij}\widetilde a_{ij}B_j^h}{M_i \widetilde D_i}.
+$$
+
+Here $M_i$ is consumer body mass, $w_{ij}$ its preference, $h$ the Hill exponent and $\tau_{ij}$ handling time. A consumer with a single resource still experiences interference if another consumer shares that resource and an interference link is present. $F_{ij}$ is zero off feeding links. [Classic response with layers](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/functional_response.jl) · [Refuge and facilitation effects](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/effect_nti.jl)
+
+**Competition for space** acts after growth, feeding and metabolic losses have been calculated. Write $E_i=B_i\sum_j e_{ij}F_{ij}$ for assimilated feeding gains, $V_i=\sum_k B_k F_{ki}$ for losses to predators, and $g_i=G_i+E_i-x_iB_i$. Each is in $U/t_u$. With the default competition function,
+
+$$
+ \widetilde g_i =
+ \begin{cases}
+ \max\!\left(0,g_i(1-u_i^{(\mathrm{comp})})\right)
+        & i\in\mathcal P,\ g_i\ge 0,\\
+ g_i    & \text{otherwise,}
+ \end{cases}
+ \qquad
+ \frac{\mathrm dB_i}{\mathrm dt}=\widetilde g_i - V_i-d_i B_i .
+$$
+
+If competitors reduce a positive $g_i$ to zero, predation and natural mortality may still give the producer a negative biomass slope. Already negative net production passes through the default function. [Full derivative order](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/dudt.jl) · [Classic consumption gains and losses](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/consumption.jl)
+
+For example, take $r_i=K_i=1$, $B_i=0.4$, a second producer of biomass $0.2$, $\beta_{ii}=1$ and $\beta_{ij}=0.5$. Logistic production is $G_i=0.4(1-0.4-0.5\times0.2)=0.20$. With zero metabolism and an incoming competition-for-space link of intensity $0.5$ from that second producer, the layer exposure is $0.10$. Net production is then $0.20(1-0.10)=0.18$ before grazing and death. The two appearances of the neighbour's biomass reflect two separately specified mechanisms. [Competition coefficient matrix](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/producers_competition.jl) · [Layer effect tests](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/test/internals/model/test-effect_nti.jl)
+
+### A four-layer food web in Julia
+
+A snail eats an alga. A limpet eats the same alga and also eats kelp. The two grazers therefore qualify for interference, while the two producers qualify for competition. Kelp can give refuge to the alga, and a grazer can facilitate a producer even when it also eats that producer.
+
+```julia
+using EcologicalNetworksDynamics
+
+fw = Foodweb([:snail => :alga, :limpet => [:alga, :kelp]])
+control = default_model(fw, ClassicResponse())
+
+space  = Competition.Layer(; A = [:kelp => :alga], I = 0.5)
+fac    = Facilitation.Layer(; A = [:limpet => :alga], I = 0.5)
+interf = Interference.Layer(; A = [:snail => :limpet], I = 0.5)
+shelter = Refuge.Layer(; A = [:kelp => :alga], I = 0.5)
+extended = default_model(fw, space, fac, interf, shelter)
+
+sol_control = simulate(control, 0.1, 100; saveat = 1.0)
+sol_layers = simulate(extended, 0.1, 100; saveat = 1.0)
+```
+
+Selecting classic feeding explicitly for the control holds the baseline response fixed. A plain `default_model(fw)` would introduce bioenergetic feeding in the control. To identify the contribution of facilitation alone, compare the control with `default_model(fw, fac)` at the same initial biomasses. At limpet biomass 0.2 the specified facilitation multiplies the alga's intrinsic growth rate by 1.1. Whether algal biomass increases also depends on crowding, consumption and other losses. [Julia default selection](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/default_model.jl) · [Layer input examples](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/test/user/data_components/nontrophic_layers/facilitation.jl)
+
+For the supplied 0.3.2 source, the following are the biomasses at time 100. Snail biomass is higher in the four-layer run even though the feeding links, initial biomasses and form of the feeding law match. The comparison measures the combined effect. An individual link's contribution requires a run varying that link alone.
+
+| Species | Classic control | All four layers |
+|---|---:|---:|
+| Snail | 0.0470 | 0.1762 |
+| Alga | 0.2043 | 0.2250 |
+| Limpet | 0.8098 | 0.8354 |
+| Kelp | 0.2236 | 0.2327 |
+
+A layer needs a specified topology. Its dependencies include body mass and metabolic class, which `default_model` supplies as needed. An alternative to entering individual arrows is a random draw with a directed link count $L$ or connectance $C\in[0,1]$. If $D$ directed pairs are eligible, a directed draw samples $L$ without replacement, using $L=\operatorname{round}(CD)$ for a connectance request. A symmetric draw on a reciprocal eligible set samples $L/2$ pairs and inserts both arrows. Here $L$ must be even and $L=2\operatorname{round}(CD/2)$ for a connectance request. Julia uses ties-to-even rounding. Thus layer connectance is a fraction of **eligible directed links**. Facilitation and refuge can have one-way eligibility. Julia's symmetric sampler assumes a reciprocal pool. A directed draw or an explicit set of admissible pairs works for those layers. [Link sampling](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/inputs/nontrophic_interactions.jl) · [Layer dependencies](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/nontrophic_layers/competition.jl)
+
+A custom Julia function $f(z,u)$ can replace the default competition, facilitation or refuge transformation. It must map two `Float64` inputs to a `Float64` output. A dimensionally consistent result has the units of the first argument, namely $U/t_u$ for net production, $t_u^{-1}$ for growth rate, or attack-rate units for refuge. Choosing $f(z,0)=z$ preserves the original quantity in the absence of incoming actor biomass. Refuge bypasses its transformation entirely for zero intensity or an empty refuge topology. Interference uses the fixed additive denominator above. [Function checks](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/components/nontrophic_layers/nontrophic_components_utils.jl) · [Effect application](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/effect_nti.jl)
+
+
+{{< pagebreak >}}
+
+# Running the model and reading its output
+
+These examples use **EcologicalNetworksDynamics.jl 0.3.2** and Julia syntax. The first reproduces the alga and grazer in the opening example. The second gives the alga an explicit nutrient supply. The third removes the grazer’s food supply completely and uses the resulting grazer decline to check what an extinction date means. In the Julia package prompt (press `]` at the REPL), `add EcologicalNetworksDynamics@0.3.2` selects this release. Return to the Julia prompt with Backspace and run the blocks in order. [Julia quick start](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/docs/src/man/quickstart.md) · [Package version](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/Project.toml)
+
+## A producer and its grazer
+
+Fix the order of the two species before entering biomass values. A **row** of the food web identifies the consumer and a **column** identifies the resource. The single 1 in row 2, column 1 says that the grazer eats the alga. In the code, `feeding...` supplies the items in the tuple as individual components. The two loss rates are part of the tuple so they can also be reused in the nutrient example.
+
+```julia
+using EcologicalNetworksDynamics
+
+sp = Species([:alga, :grazer])
+web = Foodweb([0 0; 1 0])
+feeding = (
+    HillExponent(1), HalfSaturationDensity(0.5),
+    Metabolism([0.0, 0.2]), MaximumConsumption(4),
+    Efficiency(0.5), Mortality(0),
+)
+m = default_model(sp, web, GrowthRate(1), CarryingCapacity(1), feeding...)
+@assert has_component(m, BioenergeticResponse)
+@assert collect(m.species.names) == [:alga, :grazer]
+
+B0 = [0.5, 0.1]
+sol = simulate(m, B0, 80; saveat=0.25, reltol=1e-8, abstol=1e-10)
+sol.retcode, sol.t[end], sol.u[end]
+```
+
+Here `80` is the final **time** in the model's chosen time units. `saveat=0.25` requests the spacing of stored observations. The solver chooses internal steps to meet its tolerances. State variables are continuous biomass densities. A value of 0.1 means one-tenth of a biomass-density unit, regardless of the number of individuals that might produce that density. A real time or area unit must come from the parameterization. [Public simulation interface](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/simulate.jl) · [Solver inputs and state order](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/simulate.jl)
+
+A quick check on a new model is to run it over a very short interval and divide the state change by the elapsed time. For this run the first $10^{-5}$ time units give slopes of approximately $0.170000$ and $0.020000$, matching the opening biomass budget. Swapping the two initial biomasses or transposing the food web invalidates that check. [Julia feeding fluxes](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/consumption.jl)
+
+### Indexing and plotting the trajectory
+
+```julia
+Y = hcat(sol.u...)                      # rows = states, columns = saved observations
+labels = collect(get_model(sol).species.names)
+@assert Y[:, 1] == B0
+alga   = Y[1, :]                        # one biomass value per saved time
+grazer = Y[2, :]
+```
+
+`sol.t[k]` and `sol.u[k]` give the time and the **whole state vector** for observation `k`. Thus `Y[2, 3]` is grazer biomass at the third saved time. This run has 321 stored observations from 0 through 80. The final state was approximately `[0.09253, 0.16843]` in the checked run. Both species are then present, and both have experienced much wider fluctuations during the simulation. `get_model(sol)` retrieves a copy of the parameterized model used for this run, which also preserves the network actually sampled if a random web was used. [Solution queries](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/solution_queries.jl) · [Post-simulation tests](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/test/user/08-post-simulation.jl)
+
+With Plots.jl available, this draws one series per species. The transpose supplies the plotting function with one series per column.
+
+```julia
+using Plots
+plot(sol.t, permutedims(Y); label=permutedims(string.(labels)),
+     xlabel="Model time", ylabel="Biomass density")
+```
+
+## A producer limited by nitrogen
+
+Retain the grazer's feeding physiology and replace density-limited growth with nutrient-limited growth. Supply concentration 2 is the concentration toward which environmental exchange pushes nitrogen. Initial concentration 0.5 is the amount actually present at time zero. The `concentration` coefficient inside `NutrientIntake` describes the producer's nutrient content per unit biomass.
+
+```julia
+nutrients = NutrientIntake([:nitrogen]; r=1, supply=2, turnover=0.25,
+                           concentration=0.5, half_saturation=0.5)
+mn = default_model(sp, web, nutrients, feeding...)
+sn = simulate(mn, B0, 80; N0=[0.5], saveat=0.25, reltol=1e-8, abstol=1e-10)
+
+ispecies = get_species_indices(sn)       # 1:2
+inut = get_nutrients_indices(sn)         # 3:3
+Ynut = hcat(sn.u...)
+Bs = Ynut[ispecies, :]                   # 2 species biomass trajectories
+Ne = Ynut[inut, :]                       # 1 environmental nitrogen trajectory
+@assert sn.u[1] == [0.5, 0.1, 0.5]
+```
+
+The initial limitation factor is $0.5/(0.5+0.5)=0.5$. At this particular starting state algal production is again 0.25, so the species start with the same slopes as before. Nitrogen supply initially contributes $0.25(2-0.5)=0.375$ concentration units per unit time. Algal production removes $0.5\times0.25=0.125$, yielding an initial nitrogen slope of **+0.25**. From then on the environmental concentration affects production and production affects concentration. In the checked run the extinction rule removed the alga at about time 75.7. At time 80 the grazer still had positive biomass and the environment still contained nitrogen. Plot `Bs` and `Ne` on separate labelled axes whenever species biomass and nutrient concentration have different units. [Nutrient equations](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/producer_growth.jl) · [Nutrient state assembly](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/simulate.jl)
+
+## Which community statistic answers the question?
+
+Use the species rows when a community statistic calls for species biomasses. For the nutrient run the first state contains **two species and one environmental pool**. `richness(sn)[1]` gives 3 in this version because the solution method examines the complete state. `total_biomass(sn)[1]` gives 1.1 by adding those three numbers. The species-only answers are 2 and 0.6. With ordinary logistic growth the state contains only species, so the solution-level methods work directly. [Diversity methods](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/diversity.jl) · [Julia analysis guide](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/docs/src/man/output-analysis.md)
+
+For a vector of $S$ species biomasses $B_i$ at one time and threshold $\epsilon$ (default 0), the functions have the following meanings.
+
+| Julia function | Calculation | Interpretation and units |
+|---|---|---|
+| `richness(B; threshold=ε)` | $R=\sum_i \mathbf{1}(B_i>\epsilon)$ | Count of species above the threshold. A species exactly at the threshold is excluded. |
+| `persistence(B; threshold=ε)` | $R/S$ | Fraction of all species in the original vector that exceed the threshold at this observation. |
+| `total_biomass(B)` | $\sum_i B_i$ | Sum of species biomass densities, in the original biomass-density units. |
+| `shannon_diversity(B; threshold=ε)` | Keep $I=\{i:B_i>\epsilon\}$. For $i\in I$, set $p_i=B_i/\sum_{j\in I} B_j$. Return $\exp[-\sum_{i\in I}p_i\ln p_i]$. | Effective number of species. Two equally abundant species give 2. With none retained the Julia expression gives 1 because the empty sum is zero. State your convention for this case. |
+
+```julia
+R = richness.(eachcol(Bs))
+P = persistence.(eachcol(Bs))
+total = total_biomass.(eachcol(Bs))
+D = shannon_diversity.(eachcol(Bs))
+@assert (R[1], P[1], total[1]) == (2, 1, 0.6)
+```
+
+The initial effective diversity is about 1.569 because the alga contributes most of the 0.6 biomass. All four outputs describe **each saved observation**. A trajectory with constant richness can still contain large oscillations or changes in dominance. An analytical threshold chosen for these summaries affects what you count. The extinction threshold passed to `simulate` can change the trajectory itself. [Metric definitions](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/diversity.jl) · [Extinction callback](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/simulate.jl)
+
+## What an extinction date means
+
+Start the alga at zero and retain a positive grazer. The initial-zero alga is recorded as extinct. With no resource and zero background mortality, the grazer declines according to $B_g(t)=0.1e^{-0.2t}$. The exact time at which that curve reaches a demonstration threshold of 0.02 is $\ln(0.1/0.02)/0.2\approx8.047$. The default callback inspects **accepted solver steps** and sets subthreshold species biomass to zero at detection. A species remains zero after extinction. Nutrient concentrations are outside this rule. [Extinction event code](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/Internals/model/simulate.jl)
+
+```julia
+lost = simulate(m, [0.0, 0.1], 10; extinction_threshold=0.02,
+                saveat=0.25, show_degenerated=false)
+get_extinctions(lost)                    # species index => recorded event time
+get_extinctions(lost; date=2)            # only the alga
+g = get_topology(lost; date=2)
+collect(live_species(g))                 # [2], the grazer
+foodweb_matrix(g; prune=false)           # original 2 × 2 index space, no links
+
+lost_finer = simulate(m, [0.0, 0.1], 10; extinction_threshold=0.02,
+                      saveat=0.25, dtmax=0.05, show_degenerated=false)
+get_extinctions(lost_finer)
+```
+
+In the checked runs the grazer's recorded extinction moved from about 8.91 to 8.05 when the maximum internal step was reduced. The requested output spacing stayed at 0.25. Thus a difference in reported dates can arise even when the underlying decline is known exactly. The public wrapper uses $10^{-12}$ by default. A scalar threshold applies to all species, while a length-$S$ vector gives species-specific thresholds. Initially zero species receive the recorded date 0 in this source, including when a user supplies a nonzero `t0`. All examples here start at zero. [Public threshold default](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/simulate.jl) · [Recorded dates and filtering](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/solution_queries.jl)
+
+At time 2 the grazer is still alive but already starving. Here “starving” means that it has lost every directed trophic path to a surviving original producer. “Isolated producer” means that the producer has no other live neighbour after checking all link types. A nutrient link can therefore keep a producer connected. These are structural diagnoses. Feeding flux and the timing of subsequent losses must be read from the dynamics. The package ordinarily reports final topology diagnostics. The all-extinction example sets `show_degenerated=false` to skip the final report and uses the dated topology directly. [Dated topology and diagnostics](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/topology.jl) · [Topology tests](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/test/user/07-model_topology.jl)
+
+## Interpreting the endpoint
+
+Read `sol.retcode` and `sol.t[end]` before comparing endpoints. A successful default run to 80 gives the state **at 80**. The public callback set does not terminate automatically at equilibrium. An equilibrium requires that every state derivative vanish, including nutrient derivatives in a nutrient model. To assess local stability, ask whether a small perturbation away from that equilibrium decays. A period of increasing grazer biomass followed by falling algal biomass can be a transient or part of a sustained cycle. Examine the later time series, extend the time horizon, and compare peak heights and spacing. For a claimed equilibrium, evaluate the balance of gains and losses at the candidate state. If changing tolerances or the maximum step materially shifts a result, report that sensitivity alongside the ecological parameter changes. The upstream stability guide points to a companion package for formal stability measures. [Public simulation wrapper](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/src/simulate.jl) · [Stability guide](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/docs/src/man/stability.md) · [SciML solution handling](https://docs.sciml.ai/DiffEqDocs/stable/basics/solution/)
+
+The numerical examples above used Julia 1.12.5 with the supplied 0.3.2 source. The ordinary and nutrient simulations, species-only summaries, initial slopes, and the two extinction runs were checked directly. Values quoted from trajectories are rounded.
+
+
+# How the equations carry over to the proposed R port
+
+In Julia a resolved model already contains the parameter vectors and matrices. The R proposal adds a build step so that a pipe or sum can collect all the ecological choices before the defaults are selected. The mathematical questions remain the same. Which species eat one another? What sets producer growth? How are feeding fluxes determined? Which additional interactions change those terms? Initial biomasses, nutrient abundances and observation times belong to the simulation call.
+
+| Ecological choice | Existing Julia call | Proposed R call |
+|:---|:---|:---|
+| Ordinary model from a web | `default_model(fw)` | `build_model(default_model(web))` |
+| Degree of saturation | `HillExponent(1)` | `hill_exponent(1)` |
+| Measured individual body masses | `BodyMass(masses)` | `body_mass(masses)` |
+| Explicit feeding law | `ClassicResponse()` | `classic_response()` |
+| Two explicit nutrient pools | `Nutrients.Nodes(2)` | `nutrient_nodes(2)` |
+| Constant temperature | `Temperature(298.15)` | `temperature(298.15)` |
+| Grazer facilitates producer | `Facilitation.Layer(; A, I=0.3)` | `facilitation_layer(A, intensity=0.3)` |
+
+For example, the following proposed R code spells out the teaching model and requests the same observation grid as the opening figure. Labelled initial values fix the identity of each population regardless of the order inferred from the web.
+
+```r
+m <- default_model() |>
+  food_web(data.frame(consumer = "grazer", resource = "alga")) |>
+  growth_rate(1) |> carrying_capacity(1) |>
+  hill_exponent(1) |> half_saturation_density(0.5) |>
+  metabolism(c(alga = 0, grazer = 0.2)) |> maximum_consumption(4) |>
+  efficiency(0.5) |> mortality(0) |> build_model()
+
+run <- simulate_model(m, initial = c(alga = 0.5, grazer = 0.1),
+                      times = seq(0, 80, by = 0.25))
+```
+
+The proposed R solution stores time in rows of its extracted biomass matrix. Julia's `hcat(sol.u...)` has time in columns. Compare by species label and saved time. The R proposal also specifies species-only community summaries and threshold-crossing times for extinction. In Julia 0.3.2, split off the species states for those summaries and interpret an extinction date as the solver step at which the default callback detected it. These distinctions matter when comparing the outputs of the two interfaces.

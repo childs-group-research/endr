@@ -1,0 +1,18 @@
+Package: endport
+Title: Ecological Network Dynamics in R
+Version: 0.0.0.9000
+Authors@R:
+    person("Package", "Maintainer", , "maintainer@example.invalid", role = c("aut", "cre"))
+Description: Development scaffold for a standalone R port of the Julia
+    package 'EcologicalNetworksDynamics.jl'. The project documents the
+    proposed interface and the reference behaviour for ecological network
+    models.
+License: file LICENSE
+Depends:
+    R (>= 4.1.0)
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 8.0.0
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3

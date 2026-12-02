@@ -1,0 +1,4 @@
+*.pdf binary
+*.png binary
+dev/guide/*.html linguist-generated=true
+dev/guide/*.pdf linguist-generated=true
