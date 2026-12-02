@@ -2,7 +2,8 @@
 #'
 #' Build the species index and trophic adjacency from the whole specification.
 #' An explicit [species()] declaration fixes the order on both matrix axes.
-#' Otherwise [food_web()] supplies the species in first-encounter order.
+#' Otherwise matrix input supplies the row order and edge input uses
+#' first-encounter order or one-based integer positions.
 #' A specification may also be empty or contain only species.
 #'
 #' @param spec A specification from [model_spec()] or [default_model()].
@@ -28,14 +29,18 @@ build_model <- function(spec, seed = NULL) {
   paths <- lapply(positions, function(i) sprintf("roots[%d]", i))
   declarations <- lapply(positions, resolve_root, roots = roots)
   properties <- list()
-  labels <- declarations$species$value
+  species_recipe <- declarations$species
+  labels <- species_recipe$value
+  if (identical(species_recipe$variant, "count")) {
+    labels <- default_species_labels(labels)
+  }
   web <- declarations$food_web
   if (!is.null(web)) {
     if (is.null(labels)) {
-      labels <- infer_web_species(web$value, paths$food_web[1L])
+      labels <- web_species(web, paths$food_web[1L])
       paths$species <- paste0(paths$food_web, ".species")
     }
-    adjacency <- realise_food_web(web$value, labels, paths$food_web[1L])
+    adjacency <- materialise_web(web, labels, paths$food_web[1L])
     properties$trophic <- structure(list(matrix = adjacency), class = "end_property_group")
   }
   if (!is.null(labels)) {
@@ -56,12 +61,7 @@ resolve_root <- function(positions, roots) {
   first <- roots[[positions[1L]]]
   if (length(positions) == 1L) return(first)
   key <- function(blueprint) {
-    value <- blueprint$value
-    if (blueprint$id == "food_web" && blueprint$variant == "edges") {
-      rows <- order(value$consumer, value$resource, method = "radix")
-      value <- value[rows, , drop = FALSE]
-      row.names(value) <- NULL
-    }
+    value <- if (blueprint$id == "food_web") web_comparison_key(blueprint) else blueprint$value
     list(variant = blueprint$variant, value = value)
   }
   expected <- key(first)

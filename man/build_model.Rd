@@ -19,7 +19,8 @@ and the labelled sparse logical adjacency with \code{model$trophic$matrix}.
 \description{
 Build the species index and trophic adjacency from the whole specification.
 An explicit \code{\link[=species]{species()}} declaration fixes the order on both matrix axes.
-Otherwise \code{\link[=food_web]{food_web()}} supplies the species in first-encounter order.
+Otherwise matrix input supplies the row order and edge input uses
+first-encounter order or one-based integer positions.
 A specification may also be empty or contain only species.
 }
 \seealso{

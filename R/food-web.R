@@ -4,7 +4,8 @@
 #' Include species without feeding links here to retain them in the model.
 #'
 #' @param ... An ordered character vector `x` of unique, nonempty species
-#'   labels. Optionally pass a model specification as the first unnamed argument,
+#'   labels, or a nonnegative whole-number count. A count generates the labels
+#'   `s1`, `s2` and so on. Optionally pass a model specification as the first unnamed argument,
 #'   as in `model_spec() |> species(c("alga", "grazer"))`.
 #' @return A species blueprint, or an updated specification when called with a
 #'   specification.
@@ -15,6 +16,13 @@ species <- function(...) {
 }
 
 species_recipe <- function(x) {
+  if (is.numeric(x)) {
+    if (length(x) != 1L || !is.null(dim(x)) || !is.finite(x) ||
+        x < 0 || x > .Machine$integer.max || x != trunc(x)) {
+      end_abort("The species count must be one nonnegative whole number.", id = "species")
+    }
+    return(new_blueprint("species", "count", as.integer(x)))
+  }
   labels <- species_labels(x, "Species labels", "species")
   duplicate <- anyDuplicated(labels)
   if (duplicate) {
@@ -32,10 +40,15 @@ species_recipe <- function(x) {
 #' consumer and then the resource of each row. Supply [species()] to set an
 #' explicit order, include isolates or build a web with an empty edge table.
 #'
-#' @param ... A data frame `x` with columns `consumer` and `resource`, each
-#'   containing species labels. Factor columns use their displayed labels.
-#'   Each ordered pair occurs at most once. Additional columns are ignored.
-#'   Optionally pass a model specification as the first unnamed argument.
+#' @param ... A square logical or binary numeric matrix (base or sparse), a
+#'   data frame with columns `consumer` and `resource`, or a named adjacency
+#'   list such as `list(fox = "vole", vole = "grass", moss = character())`.
+#'   A labelled matrix must have both axes, with unique labels covering the
+#'   same species. Each axis is aligned independently. An unlabelled matrix
+#'   uses positional order. Data frame endpoints may be labels or positive
+#'   whole-number indices. Use one type throughout a table. Factor columns
+#'   use their displayed labels. Each pair occurs once. Additional columns
+#'   are ignored. Optionally pass a specification as the first unnamed argument.
 #' @return A food-web blueprint, or an updated specification when called with a
 #'   specification.
 #' @examples
@@ -51,24 +64,51 @@ food_web <- function(...) {
 }
 
 food_web_recipe <- function(x) {
-  if (!is.data.frame(x) ||
-      sum(names(x) %in% "consumer") != 1L ||
-      sum(names(x) %in% "resource") != 1L) {
-    end_abort("Supply a food-web data frame with exactly one consumer and one resource column.",
+  if (is.matrix(x) || inherits(x, "Matrix")) {
+    return(new_blueprint("food_web", "matrix", binary_web_matrix(x)))
+  }
+  if (is.data.frame(x)) {
+    if (sum(names(x) %in% "consumer") != 1L || sum(names(x) %in% "resource") != 1L) {
+      end_abort("Supply exactly one consumer and one resource column.", id = "food_web")
+    }
+    consumer <- web_endpoints(x[["consumer"]])
+    resource <- web_endpoints(x[["resource"]])
+    if (typeof(consumer) != typeof(resource)) {
+      end_abort("Use the same endpoint type for consumers and resources.", id = "food_web")
+    }
+    edges <- data.frame(consumer = consumer, resource = resource)
+  } else if (is.list(x)) {
+    actors <- names(x)
+    if (is.null(actors) || anyNA(actors) || any(!nzchar(actors)) || anyDuplicated(actors)) {
+      end_abort("An adjacency list needs unique, nonempty consumer names.", id = "food_web")
+    }
+    resources <- lapply(x, species_labels, what = "Adjacency-list resources", id = "food_web")
+    edges <- data.frame(consumer = rep(actors, lengths(resources)),
+                        resource = as.character(unlist(resources, use.names = FALSE)))
+    # Retain a consumer that appears only as an empty list entry.
+    visits <- Map(c, actors, resources)
+    attr(edges, "listed_species") <- unique(as.character(unlist(visits, use.names = FALSE)))
+  } else {
+    end_abort("Supply a square feeding matrix, an edge table or a named adjacency list.",
               id = "food_web")
   }
-  endpoints <- function(column) {
-    values <- x[[column]]
-    if (is.factor(values)) values <- as.character(values)
-    species_labels(values, paste("Labels in", column), "food_web")
-  }
-  edges <- data.frame(consumer = endpoints("consumer"), resource = endpoints("resource"))
   duplicate <- anyDuplicated(edges)
   if (duplicate) {
     end_abort(paste0("Repeated feeding link: ", edges$consumer[[duplicate]], " consumes ",
                      edges$resource[[duplicate]], "."), id = "food_web")
   }
   new_blueprint("food_web", "edges", edges)
+}
+
+web_endpoints <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  if (is.character(x)) return(species_labels(x, "Edge labels", "food_web"))
+  if (!is.numeric(x) || !is.null(dim(x)) || any(!is.finite(x)) ||
+      any(x < 1 | x > .Machine$integer.max | x != trunc(x))) {
+    end_abort("Edge endpoints must be species labels or positive whole-number indices.",
+              id = "food_web")
+  }
+  as.integer(x)
 }
 
 species_labels <- function(x, what, id) {
@@ -79,23 +119,91 @@ species_labels <- function(x, what, id) {
   as.vector(x)
 }
 
-infer_web_species <- function(edges, path = NULL) {
-  if (nrow(edges) == 0L) {
+default_species_labels <- function(n) {
+  if (n == 0L) character() else paste0("s", seq_len(n))
+}
+
+binary_web_matrix <- function(x) {
+  if (nrow(x) != ncol(x) ||
+      !(is.numeric(x) || is.logical(x) || inherits(x, c("dMatrix", "iMatrix", "lMatrix", "nMatrix")))) {
+    end_abort("Supply a square logical or binary numeric matrix.", id = "food_web")
+  }
+  rows <- rownames(x)
+  columns <- colnames(x)
+  if (xor(is.null(rows), is.null(columns)) ||
+      anyNA(c(rows, columns)) || any(!nzchar(c(rows, columns))) ||
+      anyDuplicated(rows) || anyDuplicated(columns) || !setequal(rows, columns)) {
+    end_abort("Label both food-web axes uniquely with the same complete species set.",
+              id = "food_web")
+  }
+  if (anyNA(x)) end_abort("A food web cannot contain missing values.", id = "food_web")
+  links <- Matrix::which(x != 0, arr.ind = TRUE)
+  if (any(x[links] != 1)) end_abort("Food-web entries must be zero or one.", id = "food_web")
+  Matrix::sparseMatrix(i = links[, 1L], j = links[, 2L], x = rep(TRUE, nrow(links)),
+                       dims = dim(x), dimnames = list(rows, columns))
+}
+
+web_species <- function(web, path = NULL) {
+  value <- web$value
+  if (web$variant == "matrix") {
+    labels <- rownames(value)
+    if (is.null(labels)) labels <- default_species_labels(nrow(value))
+    return(labels)
+  }
+  listed <- attr(value, "listed_species", exact = TRUE)
+  if (length(listed)) return(listed)
+  if (nrow(value) == 0L) {
     end_abort("Declare species explicitly for an empty feeding-link table.",
               "end_missing_component", id = "food_web", path = path, missing = "species")
   }
-  unique(as.vector(rbind(edges$consumer, edges$resource)))
+  if (is.integer(value$consumer)) {
+    return(default_species_labels(max(value$consumer, value$resource)))
+  }
+  unique(as.vector(rbind(value$consumer, value$resource)))
 }
 
-realise_food_web <- function(edges, labels, path = NULL) {
-  i <- match(edges$consumer, labels)
-  j <- match(edges$resource, labels)
-  if (anyNA(i) || anyNA(j)) {
-    unknown <- unique(c(edges$consumer[is.na(i)], edges$resource[is.na(j)]))
-    end_abort(paste0("Feeding links refer to undeclared species: ",
-                     paste(unknown, collapse = ", "), "."),
-              id = "food_web", path = path)
+materialise_web <- function(web, labels, path = NULL) {
+  value <- web$value
+  if (web$variant == "matrix") {
+    if (nrow(value) != length(labels) ||
+        (!is.null(rownames(value)) && !setequal(rownames(value), labels))) {
+      end_abort("Food-web matrix axes must cover all declared species.", id = "food_web", path = path)
+    }
+    if (!is.null(rownames(value))) value <- value[labels, labels, drop = FALSE]
+    dimnames(value) <- list(labels, labels)
+    return(value)
   }
-  Matrix::sparseMatrix(i = i, j = j, x = rep(TRUE, nrow(edges)),
+  if (is.integer(value$consumer)) {
+    i <- value$consumer
+    j <- value$resource
+    if (any(i > length(labels) | j > length(labels))) {
+      end_abort("Feeding-link indices exceed the declared species count.", id = "food_web", path = path)
+    }
+  } else {
+    unknown <- setdiff(c(value$consumer, value$resource, attr(value, "listed_species")), labels)
+    if (length(unknown)) {
+      end_abort(paste0("Feeding links refer to undeclared species: ", paste(unknown, collapse = ", "), "."),
+                id = "food_web", path = path)
+    }
+    i <- match(value$consumer, labels)
+    j <- match(value$resource, labels)
+  }
+  Matrix::sparseMatrix(i = i, j = j, x = rep(TRUE, length(i)),
                        dims = rep(length(labels), 2L), dimnames = list(labels, labels))
+}
+
+# Compare normalized topology independently of the first declaration's order.
+web_comparison_key <- function(web) {
+  value <- web$value
+  if (web$variant == "matrix") {
+    if (!is.null(rownames(value))) {
+      labels <- sort(rownames(value), method = "radix")
+      value <- value[labels, labels, drop = FALSE]
+    }
+    return(value)
+  }
+  isolates <- setdiff(attr(value, "listed_species"), c(value$consumer, value$resource))
+  rows <- order(value$consumer, value$resource, method = "radix")
+  list(consumer = value$consumer[rows], resource = value$resource[rows],
+       isolates = sort(as.character(isolates), method = "radix"))
 }

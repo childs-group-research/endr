@@ -7,10 +7,15 @@
 food_web(...)
 }
 \arguments{
-\item{...}{A data frame \code{x} with columns \code{consumer} and \code{resource}, each
-containing species labels. Factor columns use their displayed labels.
-Each ordered pair occurs at most once. Additional columns are ignored.
-Optionally pass a model specification as the first unnamed argument.}
+\item{...}{A square logical or binary numeric matrix (base or sparse), a
+data frame with columns \code{consumer} and \code{resource}, or a named adjacency
+list such as \code{list(fox = "vole", vole = "grass", moss = character())}.
+A labelled matrix must have both axes, with unique labels covering the
+same species. Each axis is aligned independently. An unlabelled matrix
+uses positional order. Data frame endpoints may be labels or positive
+whole-number indices. Use one type throughout a table. Factor columns
+use their displayed labels. Each pair occurs once. Additional columns
+are ignored. Optionally pass a specification as the first unnamed argument.}
 }
 \value{
 A food-web blueprint, or an updated specification when called with a

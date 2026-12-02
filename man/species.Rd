@@ -8,7 +8,8 @@ species(...)
 }
 \arguments{
 \item{...}{An ordered character vector \code{x} of unique, nonempty species
-labels. Optionally pass a model specification as the first unnamed argument,
+labels, or a nonnegative whole-number count. A count generates the labels
+\code{s1}, \code{s2} and so on. Optionally pass a model specification as the first unnamed argument,
 as in \code{model_spec() |> species(c("alga", "grazer"))}.}
 }
 \value{

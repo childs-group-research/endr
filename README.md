@@ -1,6 +1,6 @@
 # endr
 
-`endr` is a standalone R port of EcologicalNetworksDynamics.jl v0.3.2 in development. You can build a named food web from a table of feeding links, combine components with `+` or the native R pipe `|>`, and inspect the resulting sparse matrix. Wrap a web in `default_model()` to supply logistic producer growth, bioenergetic feeding and their parameters.
+`endr` is a standalone R port of EcologicalNetworksDynamics.jl v0.3.2 in development. You can build a named food web from a matrix, a list of resources per consumer, or a table of feeding links, combine components with `+` or the native R pipe `|>`, and inspect the resulting sparse matrix. Wrap a web in `default_model()` to supply logistic producer growth, bioenergetic feeding and their parameters.
 
 ```r
 library(endr)

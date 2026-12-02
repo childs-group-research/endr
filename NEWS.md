@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Declare food webs with dense or sparse matrices, named adjacency lists, or character and integer edge tables. Explicit species order applies to both matrix axes.
 * Integrate continuous biomass dynamics with LSODAR or RADAU and extract labelled observations on a requested time grid.
 * Specify logistic growth and bioenergetic feeding parameters explicitly. The biomass equations account for producer growth, assimilated prey, resource losses, metabolism and mortality.
 * Build a default logistic–bioenergetic model from a food web and inspect its named traits, rates and feeding parameters.
