@@ -41,8 +41,7 @@ component_catalog <- function(id = NULL) {
   add("metabolic_class", c("all_invertebrates", "all_ectotherms"), "food_web")
   add("hill_exponent", "scalar")
 
-  for (rate in c("growth_rate", "metabolism", "mortality", "maximum_consumption",
-                 "carrying_capacity", "half_saturation_density", "intraspecific_interference")) {
+  for (rate in c("growth_rate", "metabolism", "mortality", "carrying_capacity", consumer_rate_ids)) {
     all_species <- rate %in% c("metabolism", "mortality")
     structure_id <- if (all_species) "species" else "food_web"
     add(rate, "scalar", structure_id)

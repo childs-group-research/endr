@@ -7,6 +7,7 @@
 \alias{metabolism}
 \alias{mortality}
 \alias{maximum_consumption}
+\alias{consumption_rate}
 \alias{half_saturation_density}
 \alias{intraspecific_interference}
 \alias{hill_exponent}
@@ -24,6 +25,8 @@ metabolism(...)
 mortality(...)
 
 maximum_consumption(...)
+
+consumption_rate(...)
 
 half_saturation_density(...)
 
@@ -53,9 +56,9 @@ Node rates accept a nonnegative scalar or a species vector. A scalar fills
 the eligible species. All-species rates require a complete named or
 positional vector. For a role-specific rate, use a named subset of eligible
 species, or a full species vector with zeros outside that role. Growth and carrying
-capacity apply to producers; maximum consumption, half-saturation density
-and intraspecific interference apply to consumers. Metabolism and mortality
-apply to all species. Growth, metabolism, mortality, maximum consumption and
+capacity apply to producers. Consumption rate, maximum consumption,
+half-saturation density and intraspecific interference apply to consumers.
+Metabolism and mortality apply to all species. Growth, metabolism, mortality, maximum consumption and
 efficiency also accept the preset \code{"miele2019"}. Use \code{\link[=allometry]{allometry()}} to set
 class-specific growth, metabolism, mortality or maximum consumption rates.
 }

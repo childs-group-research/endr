@@ -2,7 +2,8 @@ component_children <- list(logistic_growth = ordinary_growth_children,
                            bioenergetic_response = ordinary_feeding_children,
                            classic_response = c("body_mass", "efficiency", "hill_exponent",
                                                 "consumers_preferences", "intraspecific_interference",
-                                                "handling_time", "attack_rate"))
+                                                "handling_time", "attack_rate"),
+                           linear_response = c("consumption_rate", "consumers_preferences", "efficiency"))
 
 # Collect explicit and embedded declarations in input order before selecting
 # defaults. Keep every provider path even when two equal recipes share a slot.
@@ -136,8 +137,12 @@ realise_parameter <- function(bp, labels, adjacency, path) {
     return(preset_trophic_weights(bp, adjacency))
   }
   producer <- if (is.null(adjacency)) rep(FALSE, length(labels)) else Matrix::rowSums(adjacency) == 0
-  eligible <- switch(id, growth_rate = , carrying_capacity = producer,
-                     maximum_consumption = , half_saturation_density = ,
-                     intraspecific_interference = !producer, rep(TRUE, length(labels)))
+  eligible <- if (id %in% consumer_rate_ids) {
+    !producer
+  } else if (id %in% c("growth_rate", "carrying_capacity")) {
+    producer
+  } else {
+    rep(TRUE, length(labels))
+  }
   realise_node_values(bp, labels, eligible, path, complete = id %in% c("metabolism", "mortality"))
 }

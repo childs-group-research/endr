@@ -21,6 +21,8 @@ make_biomass_plan <- function(adjacency, parameters, response) {
     plan$attack_rate <- as.numeric(parameters$attack_rate[coordinates])
     plan$handling_time <- as.numeric(parameters$handling_time[coordinates])
     plan$consumer_mass <- as.numeric(parameters$body_mass[consumer])
+  } else if (response == "linear_response") {
+    plan$weighted_consumption_rate <- plan$preference * parameters$consumption_rate[consumer]
   }
   plan
 }
@@ -66,20 +68,28 @@ biomass_fluxes <- function(state, plan) {
     (1 - crowding[growing] / p$carrying_capacity[growing])
 
   i <- plan$consumer
-  weighted_prey <- plan$preference * abs(biomass[plan$resource])^p$hill_exponent
-  interference <- 1 + p$intraspecific_interference * biomass
-  if (plan$response == "classic_response") {
-    attacks <- plan$attack_rate * weighted_prey
-    handling <- as.numeric(plan$by_consumer %*% (plan$handling_time * attacks))
-    response <- attacks / (plan$consumer_mass * (interference[i] + handling[i]))
-    link_loss <- biomass[i] * response
-    link_gain <- plan$efficiency * link_loss
+  prey <- biomass[plan$resource]
+  if (plan$response == "linear_response") {
+    response <- plan$weighted_consumption_rate * prey
   } else {
-    total_prey <- as.numeric(plan$by_consumer %*% weighted_prey)
-    denominator <- p$half_saturation_density^p$hill_exponent * interference + total_prey
-    response <- weighted_prey / denominator[i]
+    weighted_prey <- plan$preference * abs(prey)^p$hill_exponent
+    interference <- 1 + p$intraspecific_interference * biomass
+    if (plan$response == "classic_response") {
+      attacks <- plan$attack_rate * weighted_prey
+      handling <- as.numeric(plan$by_consumer %*% (plan$handling_time * attacks))
+      response <- attacks / (plan$consumer_mass * (interference[i] + handling[i]))
+    } else {
+      total_prey <- as.numeric(plan$by_consumer %*% weighted_prey)
+      denominator <- p$half_saturation_density^p$hill_exponent * interference + total_prey
+      response <- weighted_prey / denominator[i]
+    }
+  }
+  if (plan$response == "bioenergetic_response") {
     link_gain <- biomass[i] * p$metabolism[i] * p$maximum_consumption[i] * response
     link_loss <- link_gain / plan$efficiency
+  } else {
+    link_loss <- biomass[i] * response
+    link_gain <- plan$efficiency * link_loss
   }
 
   gain <- as.numeric(plan$by_consumer %*% link_gain)

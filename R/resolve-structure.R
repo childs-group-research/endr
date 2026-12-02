@@ -13,8 +13,7 @@ web_index_candidate <- function(web) {
 
 node_index_candidate <- function(bp) {
   all_species <- c("body_mass", "metabolic_class", "metabolism", "mortality")
-  role_species <- c("growth_rate", "carrying_capacity", "maximum_consumption",
-                    "half_saturation_density", "intraspecific_interference")
+  role_species <- c("growth_rate", "carrying_capacity", consumer_rate_ids)
   if (bp$variant == "map" && bp$id %in% all_species) {
     return(species_recipe(names(bp$value)))
   }

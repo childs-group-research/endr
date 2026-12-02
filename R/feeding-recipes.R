@@ -4,9 +4,9 @@
 #' the eligible species. All-species rates require a complete named or
 #' positional vector. For a role-specific rate, use a named subset of eligible
 #' species, or a full species vector with zeros outside that role. Growth and carrying
-#' capacity apply to producers; maximum consumption, half-saturation density
-#' and intraspecific interference apply to consumers. Metabolism and mortality
-#' apply to all species. Growth, metabolism, mortality, maximum consumption and
+#' capacity apply to producers. Consumption rate, maximum consumption,
+#' half-saturation density and intraspecific interference apply to consumers.
+#' Metabolism and mortality apply to all species. Growth, metabolism, mortality, maximum consumption and
 #' efficiency also accept the preset `"miele2019"`. Use [allometry()] to set
 #' class-specific growth, metabolism, mortality or maximum consumption rates.
 #'
@@ -63,6 +63,12 @@ mortality <- function(...) {
 #' @export
 maximum_consumption <- function(...) {
   component_call(function(x) rate_recipe("maximum_consumption", x, "miele2019"), list(...))
+}
+
+#' @rdname feeding_parameters
+#' @export
+consumption_rate <- function(...) {
+  component_call(function(x) rate_recipe("consumption_rate", x), list(...))
 }
 
 #' @rdname feeding_parameters

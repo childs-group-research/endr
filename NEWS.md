@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Simulate linear feeding with consumer-specific consumption rates, resource preferences and explicitly supplied assimilation efficiencies.
 * Simulate classic feeding with attack rates, prey-specific handling times and consumer body masses. Each feeding link removes gross intake from the prey and adds the assimilated fraction to the consumer.
 * Generate niche and cascade food webs at build time with a scoped seed, link or connectance targets, and optional cycle and connectivity checks. Use `model_recipe()` to reuse the sampled web.
 * Set species body masses and metabolic classes explicitly or derive them from the food web. Growth, metabolism, mortality and maximum consumption can use Miele presets or custom mass-scaling coefficients.
