@@ -6,12 +6,31 @@
 - R users will assemble model specifications from component constructors through native `|>` or an overloaded `+`. Equivalent specifications should build the same model. [R API proposal](../design/r-api-proposal.md)
 - R solvers drive the simulations. Normal installation, tests and package checks use R. Julia serves as a development reference when producing expected results. [Reference cases](../reference/README.md)
 
+## Accepted decision on extinction timing
+
+**Accepted 2 December 2026.** During continuous integration with extinction detection enabled, record a live species' first **downward crossing** of its biomass threshold. Locate the event between requested observation times if necessary. At the estimated crossing time, set the species' biomass to zero and keep it extinct. An upward crossing, a tangential touch followed by recovery, or a nutrient reaching zero does not trigger this rule. The public API specifies initial removals and scheduled interventions separately. [Extinction and intervention contract](../design/simulation-and-analysis.md#extinctions-and-scheduled-interventions)
+
+The crossing gives every R solver the same biological event to estimate. Numerical estimates can differ within tolerance. Julia v0.3.2 checks for a positive subthreshold biomass at an accepted integration step and records the removal at the detecting step. This deliberate R timing choice can affect subsequent trajectories. Use an analytic event time to test the R rule. Use the Julia reference to test continuous dynamics with extinction detection disabled. [Julia extinction callback](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/simulate.jl) · [Solver design](../design/implementation-architecture.md#locating-downward-threshold-crossings)
+
+**Acceptance case.** Start one producer at biomass 1 with zero growth and metabolic loss, mortality 1, and threshold 0.5. Before removal its biomass is `exp(-t)`. With observation times `c(0, 1, 2)`, expect one `"threshold"` event at `log(2)` and observed biomasses `c(1, 0, 0)`. Repeat with a finer grid. For each grid and each supported solver, compare the logged time to `log(2)` within `1e-7` model time units at `rtol = 1e-8`, `atol = 1e-14`. This tolerance is specific to the example. Its package-level test is planned.
+
+## Proposed implementation
+
+The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
+
 ## Reading the porting map
 
 The [initial map](porting-map.tsv) lists observable behaviours for early implementation and review. Julia paths are relative to the submodule root. R paths are relative to the R package root. A `planned` row names a proposed R API, test file and optional fixture. Mark a row `verified` once its R test passes against the cited expectation. A dash in the fixture column means the test can express the expected value directly.
 
-The first target is a two-species web with `grazer` consuming `alga`. Compose it both ways, then check the species order, the direction of the link and the default growth and feeding laws.
+Start with the [first implementation task](first-task.md). Build a named two-species food web through both composition forms and verify its structure. Default growth and feeding laws, followed by the two initial derivatives, belong to subsequent milestones.
 
 ## Decisions still open
 
-Some details of the API proposal would change observable results. For example, the simulation proposal uses a threshold crossing to date an extinction, whereas Julia records extinction at an accepted solver step. The proposal also defines species-only diversity measures for a solution containing nutrient states. Resolve these against the upstream tests when their implementation starts. Record the choice, its effect on results and the test covering it here. [Upstream audit](upstream-audit.md) · [Simulation and analysis proposal](../design/simulation-and-analysis.md)
+Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. Four draft R choices need review before implementing their affected behaviours.
+
+- Should linear feeding supply a default assimilation efficiency? [Feeding and producer growth](../design/component-reference.md#feeding-and-producer-growth)
+- Should symmetric random layer draws sample only pairs eligible in both directions? [Random layer draws](../design/interaction-layers.md#random-draws-and-effect-functions)
+- Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
+- Should diversity measures applied to mixed species–nutrient solutions count species alone? [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
+
+Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.

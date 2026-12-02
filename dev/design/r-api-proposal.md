@@ -46,6 +46,8 @@ build_model(high_k)$carrying_capacity["alga"]              # 2
 
 ## Objects and construction
 
+The [implementation architecture](implementation-architecture.md) describes how these objects store parameters, resolve dependencies, evaluate the equations and hand a run to an R solver.
+
 | Object | Created by | What the caller holds |
 |---|---|---|
 | `end_blueprint` | A component constructor such as `food_web()` or `classic_response()` | One recipe for a concrete component. It may contain recipes for its children. |
