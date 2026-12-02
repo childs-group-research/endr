@@ -57,37 +57,40 @@ resolve_ecology <- function(spec, properties, records) {
   adjacency <- properties$trophic$matrix
   labels <- properties$species$names
   data_ids <- setdiff(names(recipes), c("species", "food_web", names(component_children)))
-  templates <- list()
-  if (length(data_ids) && !is.null(adjacency)) {
-    templates <- bare_web_defaults(adjacency)
-    properties$trophic$levels <- templates$trophic_levels
-  }
-  uses_traits <- any(vapply(recipes[intersect(data_ids, c("growth_rate", "metabolism",
-                         "mortality", "maximum_consumption"))],
-                     function(bp) bp$variant == "miele2019", logical(1)))
-  if (uses_traits) {
-    for (id in c("body_mass", "metabolic_class")) {
-      if (is.null(recipes[[id]])) {
-        if (spec$policy == "manual") {
-          end_abort(sprintf("Miele allometry requires %s.", id), "end_missing_component", missing = id)
-        }
-        hook <- if (id == "body_mass") new_blueprint(id, "z", 10) else
-          new_blueprint(id, "all_invertebrates", "all_invertebrates")
-        install(hook, paste0("hook.", id), "hook")
+  scaled <- vapply(recipes[data_ids], is_node_allometry, logical(1))
+  traits <- c("body_mass", "metabolic_class")
+  if (any(scaled)) {
+    provider <- names(scaled)[which(scaled)[1L]]
+    for (id in setdiff(traits, names(recipes))) {
+      if (spec$policy == "manual") {
+        end_abort(sprintf("%s allometry requires %s.", provider, id), "end_missing_component",
+                  id = provider, missing = id, path = paths[[provider]])
       }
+      hook <- if (id == "body_mass") body_mass(z = 10) else metabolic_class("all_invertebrates")
+      install(hook, paste0("hook.", id), "hook")
     }
   }
   parameters <- list()
+  levels <- NULL
+  if (identical(recipes$body_mass$variant, "z") && !is.null(adjacency)) {
+    levels <- web_trophic_levels(adjacency, Matrix::rowSums(adjacency))
+    properties$trophic$levels <- levels
+  }
+  for (id in intersect(traits, names(recipes))) {
+    parameters[[id]] <- realise_species_trait(recipes[[id]], labels, adjacency, levels, paths[[id]][1L])
+  }
   competition_mask <- NULL
-  for (id in setdiff(names(recipes), c("species", "food_web", names(component_children)))) {
+  for (id in setdiff(data_ids, traits)) {
     bp <- recipes[[id]]
     path <- paths[[id]][1L]
     if (id == "producers_competition") {
       competition <- realise_producer_competition(bp, adjacency, path)
       parameters[[id]] <- competition$matrix
       competition_mask <- competition$mask
+    } else if (is_node_allometry(bp)) {
+      parameters[[id]] <- realise_node_allometry(bp, parameters$body_mass, parameters$metabolic_class, path)
     } else {
-      parameters[[id]] <- realise_parameter(bp, labels, adjacency, templates, path)
+      parameters[[id]] <- realise_parameter(bp, labels, adjacency, path)
     }
   }
   properties <- ecology_properties(properties, parameters, competition_mask)
@@ -102,7 +105,12 @@ resolve_ecology <- function(spec, properties, records) {
   list(parameters = parameters, properties = properties, paths = paths, records = records, plan = plan)
 }
 
-realise_parameter <- function(bp, labels, adjacency, templates, path) {
+is_node_allometry <- function(bp) {
+  bp$id %in% c("growth_rate", "mortality", "metabolism", "maximum_consumption") &&
+    bp$variant %in% c("miele2019", "allometry")
+}
+
+realise_parameter <- function(bp, labels, adjacency, path) {
   id <- bp$id
   v <- bp$value
   if (id == "hill_exponent") return(v)
@@ -114,29 +122,10 @@ realise_parameter <- function(bp, labels, adjacency, templates, path) {
     end_abort(sprintf("%s requires a food web.", id), "end_missing_component", id = id,
               missing = "food_web", path = path)
   }
-  if (id %in% c("body_mass", "metabolic_class")) return(templates[[id]])
-  if (bp$variant %in% c("miele2019", "homogeneous")) {
-    if (id == "mortality") {
-      return(ifelse(templates$metabolic_class == "producer", 0.0138, 0.0314) * templates$body_mass^(-0.25))
-    }
-    if (id == "efficiency") {
-      e <- templates$efficiency
-      herb <- attr(v, "herbivorous", exact = TRUE)
-      carn <- attr(v, "carnivorous", exact = TRUE)
-      if (!is.null(herb) || !is.null(carn)) {
-        links <- Matrix::summary(adjacency)
-        producer <- Matrix::rowSums(adjacency) == 0
-        weights <- ifelse(producer[links$j], if (is.null(herb)) 0.45 else herb,
-                          if (is.null(carn)) 0.85 else carn)
-        return(Matrix::sparseMatrix(i = links$i, j = links$j, x = weights,
-                                    dims = dim(adjacency), dimnames = dimnames(adjacency)))
-      }
-    }
-    return(templates[[id]])
-  }
   if (id %in% c("consumers_preferences", "efficiency")) {
     if (bp$variant %in% c("matrix", "edges")) return(realise_trophic_weights(bp, adjacency, path))
-    return(adjacency * v)
+    if (bp$variant == "scalar") return(adjacency * v)
+    return(preset_trophic_weights(bp, adjacency))
   }
   producer <- if (is.null(adjacency)) rep(FALSE, length(labels)) else Matrix::rowSums(adjacency) == 0
   eligible <- switch(id, growth_rate = , carrying_capacity = producer,

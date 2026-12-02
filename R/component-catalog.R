@@ -34,8 +34,11 @@ component_catalog <- function(id = NULL) {
 
   add("species", c("count", "names"))
   add("food_web", c("matrix", "edges"), "species", can_imply = "species")
+  add("body_mass", "scalar", "species")
+  add("body_mass", c("vector", "map"), "species", can_imply = "species")
   add("body_mass", "z", c("species", "food_web"))
-  add("metabolic_class", "all_invertebrates", "food_web")
+  add("metabolic_class", c("vector", "map"), "food_web", can_imply = "species")
+  add("metabolic_class", c("all_invertebrates", "all_ectotherms"), "food_web")
   add("hill_exponent", "scalar")
 
   for (rate in c("growth_rate", "metabolism", "mortality", "maximum_consumption",
@@ -46,7 +49,7 @@ component_catalog <- function(id = NULL) {
     add(rate, "vector", structure_id, can_imply = "species")
     add(rate, "map", structure_id, can_imply = if (all_species) "species" else character())
     if (rate %in% c("growth_rate", "metabolism", "mortality", "maximum_consumption")) {
-      add(rate, "miele2019", c(structure_id, "body_mass", "metabolic_class"))
+      add(rate, c("miele2019", "allometry"), c(structure_id, "body_mass", "metabolic_class"))
     }
   }
 

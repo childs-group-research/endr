@@ -7,7 +7,8 @@
 #' capacity apply to producers; maximum consumption, half-saturation density
 #' and intraspecific interference apply to consumers. Metabolism and mortality
 #' apply to all species. Growth, metabolism, mortality, maximum consumption and
-#' efficiency also accept the preset `"miele2019"`.
+#' efficiency also accept the preset `"miele2019"`. Use [allometry()] to set
+#' class-specific growth, metabolism, mortality or maximum consumption rates.
 #'
 #' The Hill exponent is a nonnegative scalar. Scalar preferences and efficiency
 #' fill feeding links. Efficiency must be between 0 and 1, inclusive. The `"homogeneous"`
@@ -132,6 +133,10 @@ competition_recipe <- function(x = NULL, diagonal = NULL, off_diagonal = NULL) {
 }
 
 rate_recipe <- function(id, x, presets = character(), scalar = FALSE, upper = Inf) {
+  if (inherits(x, "end_allometry")) return(node_allometry_recipe(id, x))
+  if (identical(x, "binzer2016") && id %in% c("growth_rate", "metabolism", "carrying_capacity")) {
+    end_abort(sprintf("The temperature-dependent Binzer preset is unavailable for %s.", id), id = id)
+  }
   if (is.character(x) && length(x) == 1L && is.null(attributes(x)) && x %in% presets) {
     return(new_blueprint(id, x, x))
   }

@@ -19,47 +19,19 @@ web_trophic_levels <- function(adjacency, resource_count) {
   levels
 }
 
-bare_web_defaults <- function(adjacency) {
+# The homogeneous diet divides a consumer's intake equally across its resources.
+# Miele assimilation efficiency depends on the resource's trophic role.
+preset_trophic_weights <- function(bp, adjacency) {
+  links <- Matrix::summary(adjacency)
   resource_count <- Matrix::rowSums(adjacency)
-  producer <- resource_count == 0
-  consumer <- !producer
-  labels <- rownames(adjacency)
-  levels <- web_trophic_levels(adjacency, resource_count)
-  mass <- 10^(levels - 1)
-  node_values <- function(values) {
-    names(values) <- labels
-    values
+  if (bp$id == "consumers_preferences") {
+    weights <- 1 / resource_count[links$i]
+  } else {
+    herb <- attr(bp$value, "herbivorous", exact = TRUE)
+    carn <- attr(bp$value, "carnivorous", exact = TRUE)
+    weights <- ifelse(resource_count[links$j] == 0, if (is.null(herb)) 0.45 else herb,
+                      if (is.null(carn)) 0.85 else carn)
   }
-  # A sparse dgCMatrix stores only trophic links or producer diagonal entries.
-  edge_values <- function(i, j, values) {
-    Matrix::sparseMatrix(i = i, j = j, x = as.numeric(values),
-                         dims = dim(adjacency), dimnames = dimnames(adjacency))
-  }
-  links <- Matrix::summary(Matrix::drop0(adjacency))
-  producers <- which(producer)
-  preference <- edge_values(links$i, links$j, 1 / resource_count[links$i])
-  efficiency <- edge_values(links$i, links$j, ifelse(producer[links$j], 0.45, 0.85))
-  competition <- edge_values(producers, producers, rep(1, length(producers)))
-  growth <- metabolism <- numeric(length(labels))
-  growth[producer] <- mass[producer]^(-0.25)
-  metabolism[consumer] <- 0.314 * mass[consumer]^(-0.25)
-  classes <- rep("invertebrate", length(labels))
-  classes[producer] <- "producer"
-
-  list(
-    trophic_levels = levels,
-    body_mass = mass,
-    metabolic_class = node_values(classes),
-    growth_rate = node_values(growth),
-    carrying_capacity = node_values(as.numeric(producer)),
-    producers_competition = competition,
-    consumers_preferences = preference,
-    efficiency = efficiency,
-    hill_exponent = 2,
-    intraspecific_interference = node_values(numeric(length(labels))),
-    maximum_consumption = node_values(8 * consumer),
-    half_saturation_density = node_values(0.5 * consumer),
-    metabolism = node_values(metabolism),
-    mortality = node_values(numeric(length(labels)))
-  )
+  Matrix::sparseMatrix(i = links$i, j = links$j, x = as.double(weights),
+                       dims = dim(adjacency), dimnames = dimnames(adjacency))
 }

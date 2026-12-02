@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Set species body masses and metabolic classes explicitly or derive them from the food web. Growth, metabolism, mortality and maximum consumption can use Miele presets or custom mass-scaling coefficients.
 * Supply producer competition as a labelled matrix or edge table, including observed pairs with zero competition. Node parameters accept full species vectors and role-specific named subsets.
 * Inspect available components, their requirements and the properties of a built model. Recover a specification and replace a declared component to build a new branch.
 * Resolve species and feeding links from parameter data. Inspect every declaration and its source with `components()`, including equivalent declarations that share a parameter.
