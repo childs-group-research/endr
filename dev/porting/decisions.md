@@ -55,6 +55,7 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 
 Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
 
+- How should classic and bioenergetic feeding treat a recorded extinct prey when the Hill exponent is zero? [Two-species reproduction and proposed R rule](#feeding-on-an-extinct-prey-at-hill-exponent-zero)
 - For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
 - Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
 - Should diversity measures applied to mixed species–nutrient solutions count species alone? [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
@@ -63,3 +64,29 @@ Use the pinned Julia behaviour as the reference and the agreed decisions above f
 - Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
 
 Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.
+
+### Feeding on an extinct prey at Hill exponent zero
+
+**Open for `extinction-crossing`.** Julia v0.3.2 accepts a Hill exponent of zero. In classic and bioenergetic feeding, the prey term contains `abs(B_prey)^h`. At zero biomass and zero exponent it evaluates to one. A predator can therefore receive a positive feeding gain from a species already recorded as extinct. The default exponent is two. [Julia Hill exponent validation](../../upstream/EcologicalNetworksDynamics.jl/src/components/hill_exponent.jl) · [Feeding equations](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/inputs/functional_response.jl)
+
+In this pinned Julia run, species 1 is the sole prey and starts extinct. The consumer starts at one. With no handling time, metabolic losses or mortality, its only possible source of biomass gain is feeding.
+
+```julia
+using EcologicalNetworksDynamics
+fw = Foodweb([0 0; 1 0])
+for h in (0, 1)
+    response = ClassicResponse(attack_rate=1, handling_time=0, e=1, M=1, h=h)
+    m = default_model(fw, response, Metabolism(0), Mortality(0))
+    sol = simulate(m, [0.0, 1.0], 1.0; saveat=0.25, show_degenerated=false)
+    @show h sol.retcode sol.t sol.u[end] get_extinctions(sol)
+end
+```
+
+| Hill exponent | Initial rates (prey, consumer) | Observed outcome |
+|---|---|---|
+| 0 | −1, +1 | With default solver tolerances, the prey stayed at zero and the consumer reached 2.718286 at time 1. |
+| 1 | 0, 0 | Julia reached time 1 with both biomasses unchanged at every observation. |
+
+Repeating the zero-exponent classic run with `reltol=1e-9, abstol=1e-12` returned `Unstable` with only the initial observation. The initial rates show that the positive intake arises in the feeding equation itself. A bioenergetic check with efficiency 1, maximum consumption 4, half-saturation density 0.5, species metabolic rates (0, 1) and zero mortality also gave consumer biomass 2.718284 at time 1 for `h = 0`, compared with 0.367880 for `h = 1` at default solver tolerances.
+
+Julia computes the feeding derivatives before resetting extinct species' state entries. The R contract holds extinct species at zero for the rest of the run. Keeping the positive feeding term while clamping the prey would let the consumer grow without a biomass source. The proposed R rule gives every feeding link to a recorded extinct prey zero contribution to intake and the shared feeding denominator. Original species indices, the model's structural web and the preferences assigned to surviving prey would be preserved. A conservative alternative is to report the unsupported zero-exponent combination when a prey goes extinct. The accepted downward-crossing rule applies under either choice. [Julia derivative assembly](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/dudt.jl) · [Julia integration and extinction handling](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/simulate.jl)
