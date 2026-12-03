@@ -33,6 +33,12 @@ In the pinned Julia run, consumers 3 and 4 each ate resources 1 and 2. Reading t
 
 R returns `0, 3, 4, 0` for both representations and for the equivalent edge table. The feeding links stay in the structural web. [R regression tests](../../tests/testthat/test-refuge-zero-attacks.R)
 
+## Symmetric sampling of non-trophic links
+
+**Accepted 3 December 2026 (`asymmetric-pool`).** In a symmetric layer draw, a species pair qualifies only when both directed links satisfy the layer's ecological rules. For `P` qualifying unordered pairs, sample `n_links / 2` or `round(connectance * P)` pairs without replacement and include both arrows. The largest feasible count is `2 * P`. If `P = 0`, any valid connectance yields an empty layer and a positive link count is an error. Directed draws continue to use all eligible arrows.
+
+For example, a grazer can facilitate kelp, whereas only a producer can receive recruitment facilitation in this model. Adding the reverse arrow would violate the definition of the layer. Julia v0.3.2 assumes a reciprocal mask when constructing a symmetric draw, so on a mixed mask its answer can depend on species order or contain an ineligible reverse. [Julia eligibility and sampler](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/inputs/nontrophic_interactions.jl) · [R regression tests](../../tests/testthat/test-asymmetric-layer-sampling.R)
+
 ## Proposed implementation
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
@@ -49,7 +55,6 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 
 Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
 
-- Should symmetric random layer draws sample only pairs eligible in both directions? [Random layer draws](../design/interaction-layers.md#random-draws-and-effect-functions)
 - For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
 - Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
 - Should diversity measures applied to mixed species–nutrient solutions count species alone? [Community measures](../design/simulation-and-analysis.md#measuring-the-community)

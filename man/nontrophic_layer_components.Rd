@@ -72,7 +72,9 @@ Symmetric draws round the number of unordered pairs and add both arrows.}
 \item{symmetric}{One logical value for a random draw. The default is
 \code{TRUE} for competition and interference, and \code{FALSE} for facilitation
 and refuge. Directed draws work with any eligibility mask. Symmetric
-draws currently require reciprocal eligibility and an even link count.}
+draws sample only pairs eligible in both directions. With \code{P} such pairs,
+the maximum directed link count is \code{2 * P}. An explicit symmetric count
+must be even. Symmetric connectance is the fraction of those pairs.}
 
 \item{intensity}{One finite nonnegative scalar or a matching intensity
 blueprint. The intensity multiplies the summed biomass of the actors

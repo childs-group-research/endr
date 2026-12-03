@@ -2,11 +2,7 @@
 draw_layer_topology <- function(bp, path, adjacency, layer) {
   eligible <- eligible_layer_links(adjacency, layer)
   symmetric <- bp$value$symmetric
-  if (symmetric && !Matrix::isSymmetric(eligible)) {
-    end_abort(sprintf(paste("Symmetric sampling of a non-reciprocal %s mask awaits a policy decision.",
-                            "Use symmetric = FALSE for a directed draw."), layer),
-              id = bp$id, path = path)
-  }
+  if (symmetric) eligible <- eligible & Matrix::t(eligible)
   pool <- Matrix::which(eligible, arr.ind = TRUE)
   if (symmetric) pool <- pool[pool[, 1L] < pool[, 2L], , drop = FALSE]
 
