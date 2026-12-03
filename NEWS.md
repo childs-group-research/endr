@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* Use `steady_state_control()` to stop when all species and nutrient rates meet your tolerances for consecutive observations. The solution reports the stopping time on the requested grid.
+
 * Schedule harvests, nutrient pulses and other state changes with `state_event()`. Saved observations include all updates at that time, and `extinctions()` identifies species removed by an intervention.
 
 * Simulations now remove species at their first downward threshold crossing. Set per-species thresholds with `extinction_control()` and inspect removal times with `extinctions()`. An extinct prey contributes zero to consumption and handling, including at Hill exponent zero.

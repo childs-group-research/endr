@@ -67,7 +67,7 @@ extinction_log <- function(labels, dates, causes) {
              cause = causes[indices], row.names = NULL, stringsAsFactors = FALSE)
 }
 
-integrate_states <- function(model, state, times, solver, control, events) {
+integrate_states <- function(model, state, times, solver, control, steady_state, events) {
   plan <- model[["plan"]]
   species <- plan$labels
   positions <- seq_along(species)
@@ -92,14 +92,21 @@ integrate_states <- function(model, state, times, solver, control, events) {
   end <- times[length(times)]
   removed <- which(state[positions] <= removal_limit)
   cause <- "initial"
+  status <- "completed"
+  consecutive <- 0L
+  next_row <- 1L
   states <- matrix(NA_real_, nrow = length(times), ncol = length(state),
                    dimnames = list(NULL, names(state)))
 
   repeat {
     # The state brought to this boundary is continuous. All removals and
     # callbacks here precede an observation at this exact date.
-    if (length(removed)) remove_species(removed, cause)
+    if (length(removed)) {
+      remove_species(removed, cause)
+      consecutive <- 0L
+    }
     while (next_event <= nrow(schedule) && schedule$time[next_event] == current) {
+      consecutive <- 0L
       event <- events[[schedule$event[next_event]]]
       state <- apply_state_event(event, current, state, model)
       biomass <- state[positions]
@@ -120,12 +127,36 @@ integrate_states <- function(model, state, times, solver, control, events) {
                         paste(species[at_time], collapse = ", ")))
       }
     }
-    row <- match(current, times)
-    if (!is.na(row)) states[row, ] <- state
+    pending_event <- next_event <= nrow(schedule)
+    if (current == times[next_row]) {
+      states[next_row, ] <- state
+      next_row <- next_row + 1L
+      if (!is.null(steady_state) && current != times[1L] && !pending_event) {
+        rates <- biomass_rates(current, state, plan, live)
+        if (any(!is.finite(rates))) {
+          reason <- "The derivative was nonfinite at a steady-state check."
+          end_abort(reason, "end_solver_error", engine = solver$engine, method = solver$method,
+                    last_time = current, backend_message = reason)
+        }
+        limit <- steady_state$atol + steady_state$rtol * abs(state)
+        consecutive <- if (all(abs(rates) <= limit)) consecutive + 1L else 0L
+        if (consecutive >= steady_state$consecutive) {
+          status <- "steady_state"
+          break
+        }
+      }
+    }
     if (current == end) break
 
-    boundary <- if (next_event <= nrow(schedule)) schedule$time[next_event] else end
-    requested <- c(current, times[times > current & times < boundary], boundary)
+    # When early stopping is possible, the next observation is a hard
+    # boundary. Otherwise the solver can traverse the grid in one segment.
+    if (!is.null(steady_state) && !pending_event) {
+      boundary <- times[next_row]
+      requested <- c(current, boundary)
+    } else {
+      boundary <- if (pending_event) schedule$time[next_event] else end
+      requested <- c(current, times[times > current & times < boundary], boundary)
+    }
     segment <- solve_segment(plan, state, requested, solver, live, threshold)
     last <- length(segment$time)
     reached <- segment$time[last]
@@ -136,10 +167,19 @@ integrate_states <- function(model, state, times, solver, control, events) {
                 last_time = current, backend_message = reason)
     }
     interior <- which(segment$time > current & segment$time < reached)
-    states[match(segment$time[interior], times), ] <- segment$states[interior, , drop = FALSE]
+    if (length(interior)) {
+      rows <- seq.int(next_row, length.out = length(interior))
+      states[rows, ] <- segment$states[interior, , drop = FALSE]
+      next_row <- next_row + length(interior)
+    }
     current <- reached
     state <- stats::setNames(as.numeric(segment$states[last, ]), colnames(states))
     cause <- "threshold"
   }
-  list(states = states, log = extinction_log(species, dates, causes))
+  if (current != end) {
+    saved <- seq_len(next_row - 1L)
+    times <- times[saved]
+    states <- states[saved, , drop = FALSE]
+  }
+  list(time = times, states = states, status = status, log = extinction_log(species, dates, causes))
 }

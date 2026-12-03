@@ -12,6 +12,7 @@ simulate_model(
   nutrients = NULL,
   solver = solver_control(),
   extinction = extinction_control(),
+  steady_state = NULL,
   events = list()
 )
 }
@@ -35,12 +36,18 @@ with logistic growth use \code{NULL} even if nutrient nodes were declared.}
 \item{extinction}{Controls from \code{\link[=extinction_control]{extinction_control()}}. Use \code{NULL} to
 disable threshold detection. Species initially at zero stay extinct.}
 
+\item{steady_state}{Optional \code{\link[=steady_state_control]{steady_state_control()}} for early stopping.
+After the initial time, test species and nutrient rates on the observation
+grid. The default \code{NULL} integrates to the final requested time.}
+
 \item{events}{A list of \code{\link[=state_event]{state_event()}} updates. At a shared time, the
 solver applies continuous extinctions first and updates in list order.
 Saved observations show the resulting state.}
 }
 \value{
 An \code{end_solution} with saved \code{time}, \code{status} and \code{solver}.
+Status is \code{"steady_state"} when the stopping criterion is met, including
+at the final observation, and \code{"completed"} for other successful runs.
 Use \code{\link[=state_index]{state_index()}} to see the integrated state order and \code{\link[=biomass_matrix]{biomass_matrix()}}
 or \code{\link[=nutrient_matrix]{nutrient_matrix()}} to extract observations by compartment. Read
 removal times and causes with \code{\link[=extinctions]{extinctions()}}.

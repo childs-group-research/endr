@@ -17,10 +17,15 @@
 #' @param solver Controls from [solver_control()].
 #' @param extinction Controls from [extinction_control()]. Use `NULL` to
 #'   disable threshold detection. Species initially at zero stay extinct.
+#' @param steady_state Optional [steady_state_control()] for early stopping.
+#'   After the initial time, test species and nutrient rates on the observation
+#'   grid. The default `NULL` integrates to the final requested time.
 #' @param events A list of [state_event()] updates. At a shared time, the
 #'   solver applies continuous extinctions first and updates in list order.
 #'   Saved observations show the resulting state.
 #' @return An `end_solution` with saved `time`, `status` and `solver`.
+#'   Status is `"steady_state"` when the stopping criterion is met, including
+#'   at the final observation, and `"completed"` for other successful runs.
 #'   Use [state_index()] to see the integrated state order and [biomass_matrix()]
 #'   or [nutrient_matrix()] to extract observations by compartment. Read
 #'   removal times and causes with [extinctions()].
@@ -31,10 +36,17 @@
 #' biomass_matrix(run)
 #' @export
 simulate_model <- function(model, initial, times, ..., nutrients = NULL,
-                           solver = solver_control(), extinction = extinction_control(), events = list()) {
+                           solver = solver_control(), extinction = extinction_control(),
+                           steady_state = NULL, events = list()) {
   if (...length()) end_abort("Unknown simulation argument. Pass solver settings in solver_control().")
   if (!is.null(extinction) && !inherits(extinction, "end_extinction_control")) {
     end_abort("Supply extinction_control() or NULL.")
+  }
+  if (!is.null(steady_state)) {
+    if (!inherits(steady_state, "end_steady_state_control")) {
+      end_abort("Supply steady_state_control() or NULL.")
+    }
+    steady_state <- steady_state_control(steady_state$atol, steady_state$rtol, steady_state$consecutive)
   }
   if (!inherits(solver, "end_solver_control")) end_abort("Supply a solver_control() object.")
   if (inherits(model, "end_spec")) model <- build_model(model)
@@ -54,11 +66,11 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
     end_abort("This growth law has no nutrient states. Supply nutrients = NULL.")
   }
   if (length(nutrient_labels)) nutrients <- align_initial_state(nutrients, nutrient_labels, "nutrients")
-  run <- integrate_states(model, c(biomass, nutrients), times, solver, extinction, events)
+  run <- integrate_states(model, c(biomass, nutrients), times, solver, extinction, steady_state, events)
   species_columns <- seq_along(biomass)
   nutrient_columns <- length(biomass) + seq_along(nutrient_labels)
-  structure(list(time = times, status = "completed", solver = solver,
-                 model = model, extinction = extinction, events = events, extinctions = run$log,
+  structure(list(time = run$time, status = run$status, solver = solver, model = model,
+                 extinction = extinction, steady_state = steady_state, events = events, extinctions = run$log,
                  biomass = run$states[, species_columns, drop = FALSE],
                  nutrients = run$states[, nutrient_columns, drop = FALSE]), class = "end_solution")
 }
