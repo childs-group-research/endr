@@ -10,7 +10,8 @@ test_that("role-restricted node data broadcast, align and fill only eligible spe
   producers <- c(grazer = 0, moss = 2, fish = 0, alga = 3)
   consumers <- c(grazer = 2, moss = 0, fish = 3, alga = 0)
   cases <- list(growth_rate = producers, carrying_capacity = producers,
-                maximum_consumption = consumers, half_saturation_density = consumers,
+                maximum_consumption = consumers, consumption_rate = consumers,
+                half_saturation_density = consumers,
                 intraspecific_interference = consumers)
   for (id in names(cases)) {
     make <- get(id, mode = "function")
@@ -36,7 +37,7 @@ test_that("all-species rates accept only scalar or complete data in the declared
   labels <- c("ash", "fir", "oak")
   spec <- model_spec(species(labels))
   expected <- c(ash = 4, fir = 2, oak = 1)
-  for (make in list(mortality, metabolism)) {
+  for (make in list(body_mass, mortality, metabolism)) {
     id <- components(make(0))$id
     read <- function(x) model_property(build_model(spec + make(x)), id)
     expect_identical(read(2L), c(ash = 2, fir = 2, oak = 2))
@@ -63,8 +64,10 @@ test_that("numeric trophic weights align independently labelled axes and indexed
                       resource = factor(c("alga", "grazer", "alga")),
                       value = c(0.25, 0.5, 0), site = "pond")
   numbered <- data.frame(consumer = c(1, 3, 3), resource = c(4, 1, 4), value = table$value)
-  for (make in list(efficiency, consumers_preferences)) {
-    property <- if (identical(make, efficiency)) "efficiency" else "consumers.preferences"
+  constructors <- list(efficiency = efficiency, consumers.preferences = consumers_preferences,
+                       attack_rate = attack_rate, handling_time = handling_time)
+  for (property in names(constructors)) {
+    make <- constructors[[property]]
     read <- function(x) model_property(build_model(spec + make(x)), property)
     for (x in list(unname(expected), named, Matrix::Matrix(named, sparse = TRUE),
                    table, numbered)) {
@@ -74,6 +77,7 @@ test_that("numeric trophic weights align independently labelled axes and indexed
     }
     web <- as.matrix(build_model(spec)$trophic$matrix)
     expect_identical(as.matrix(read(0.75)), 0.75 * web)
+    expect_error(make(-0.25), class = "end_input_error")
     for (bad in list(
       transform(numbered, resource = c(4, 5, 4)),
       transform(numbered, resource = c(4, 1.5, 4)),
