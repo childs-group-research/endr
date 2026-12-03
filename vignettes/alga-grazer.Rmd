@@ -1,0 +1,77 @@
+---
+title: "A producer and its grazer"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{A producer and its grazer}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::read_chunk(system.file("examples", "alga-grazer.R", package = "endr", mustWork = TRUE))
+```
+
+An alga replenishes its biomass by growing, and a grazer consumes it.
+Start with one row for the feeding link. The consumer is the grazer and its
+resource is the alga. Species order determines the rows and columns of the
+built food web.
+
+```{r web}
+```
+
+## Set the rates
+
+At low biomass the alga grows at a per-capita rate of 1 per unit time. Its
+carrying capacity is 1 biomass unit. The grazer spends 0.2 units of biomass
+per unit of its own biomass per unit time on metabolism. At abundant food,
+it can assimilate biomass at four times that rate. Assimilation reaches
+half of that maximum at an algal biomass of 0.5. Efficiency is 0.5, so
+the grazer must remove two units of alga for each unit it assimilates.
+
+```{r dynamics}
+```
+
+## Build the model
+
+Combine the growth and feeding recipes with the food web, metabolism and
+zero background mortality. In the printed matrix, the grazer row and alga
+column contain the sole feeding link.
+
+```{r addition}
+```
+
+A native R pipe builds the same model. `add_components()` lets the two
+previously defined recipes enter the pipe together.
+
+```{r pipe}
+```
+
+## Follow the biomasses
+
+Start the alga at 0.5 and the grazer at 0.1. Request a biomass observation
+every quarter of a time unit through time 80. This example disables
+extinction detection to compare continuous dynamics with the Julia v0.3.2
+reference trajectory.
+
+```{r simulation}
+```
+
+Initially the alga produces 0.25 biomass units per time and loses 0.08
+to grazing, giving a net rate of +0.17. The grazer assimilates 0.04 and
+spends 0.02 on metabolism, giving a net rate of +0.02. These are
+instantaneous rates. The solver updates both rates as the biomasses change.
+
+`biomass_matrix()` returns one row for each time in `run$time` and one
+column per species. Extract the last row to see how much of each species
+is present at time 80.
+
+```{r observations}
+```
+
+The plot shows the saved trajectories between the initial and final
+observations. An increase in algal biomass feeds through to grazer growth.
+As algal biomass falls, the grazer's feeding gain can drop below its
+metabolic cost.
+
+```{r figure, fig.width=6, fig.height=3.8, fig.alt="Alga and grazer biomass over 80 time units."}
+```

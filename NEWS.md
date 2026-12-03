@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* The vignette “A producer and its grazer” walks through both ways to assemble a model, simulate its trajectory and interpret the species biomasses.
+
 * Use `default_model(..., without = ids)` to suppress automatic component or family defaults throughout a recipe. You can still supply those components explicitly in the original specification or when extending it.
 
 * `shannon_diversity()` returns zero at observations where no species biomass exceeds the cutoff. A single species above the cutoff gives an effective diversity of one.
