@@ -11,15 +11,41 @@
 #' independently of an active layer.
 #'
 #' @param ... Unnamed blueprints or bundles, as in [model_spec()].
+#' @param without Character vector of exact component or family IDs from
+#'   [component_catalog()]. Suppress their automatic providers throughout the
+#'   specification, including later additions and replay with [model_recipe()].
+#'   An explicit declaration, including a child embedded in a declared
+#'   component, can supply an excluded ID. A missing requirement is reported
+#'   when building the model.
 #' @return An `end_spec` that can be extended with `+` or the native pipe.
 #' @examples
 #' m <- build_model(default_model(food_web(data.frame(consumer = "grazer", resource = "alga"))))
 #' m$metabolism
+#' partial <- default_model(food_web(list(grazer = "alga")), without = "mortality")
+#' has_component(build_model(partial), "mortality")
+#' build_model(partial + mortality(0.1))$mortality
 #' @export
-default_model <- function(...) {
+default_model <- function(..., without = character()) {
+  if (!is.character(without) || !is.null(dim(without)) || anyNA(without) ||
+      any(!nzchar(without))) {
+    end_abort("Supply without as a character vector of exact component or family IDs.")
+  }
+  if (length(without)) {
+    catalog <- component_catalog()
+    unknown <- setdiff(without, c(catalog$id, catalog$family))
+    if (length(unknown)) {
+      end_abort(paste("Unknown component or family ID in without:", paste(unknown, collapse = ", ")),
+                id = unknown)
+    }
+  }
   spec <- model_spec(...)
   spec$policy <- "default"
+  spec$without <- unique(unname(without))
   spec
+}
+
+is_excluded_component <- function(id, without) {
+  id %in% without || component_family(id) %in% without
 }
 
 ordinary_growth_children <- c("growth_rate", "carrying_capacity", "producers_competition")

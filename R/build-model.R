@@ -43,7 +43,7 @@ build_model <- function(spec, seed = NULL) {
       sampled_web <- food_web_recipe(draw)
     }
   }
-  layout <- resolve_structure(records, sampled_web)
+  layout <- resolve_structure(records, sampled_web, spec$without)
   if (spec$policy == "default" && is.null(layout$web)) {
     end_abort("A default model needs a food web.", "end_missing_component", missing = "food_web")
   }

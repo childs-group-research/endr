@@ -92,14 +92,16 @@ infer_nutrient_nodes <- function(records) {
   add_implied_structure(records, index, paths)
 }
 
-resolve_nutrient_nodes <- function(records, properties) {
-  if (is.null(records$recipes[["nutrient_nodes"]])) records <- infer_nutrient_nodes(records)
-  intake <- records$recipes[["nutrient_intake"]]
-  if (is.null(records$recipes[["nutrient_nodes"]]) && isTRUE(intake$fallback_nodes)) {
-    records$recipes$nutrient_nodes <- nutrient_nodes()
-    records$paths$nutrient_nodes <- paste0(records$paths$nutrient_intake, ".nodes")
-    records$origins$nutrient_nodes <- ifelse(records$origins$nutrient_intake == "default",
-                                             "default", "embedded")
+resolve_nutrient_nodes <- function(records, properties, without = character()) {
+  if (is.null(records$recipes[["nutrient_nodes"]]) && !is_excluded_component("nutrient_nodes", without)) {
+    records <- infer_nutrient_nodes(records)
+    intake <- records$recipes[["nutrient_intake"]]
+    if (is.null(records$recipes[["nutrient_nodes"]]) && isTRUE(intake$fallback_nodes)) {
+      records$recipes$nutrient_nodes <- nutrient_nodes()
+      records$paths$nutrient_nodes <- paste0(records$paths$nutrient_intake, ".nodes")
+      records$origins$nutrient_nodes <- ifelse(records$origins$nutrient_intake == "default",
+                                               "default", "embedded")
+    }
   }
   index <- records$recipes[["nutrient_nodes"]]
   links <- NULL

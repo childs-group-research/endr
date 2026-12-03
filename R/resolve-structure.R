@@ -42,7 +42,7 @@ add_implied_structure <- function(records, bp, paths) {
   records
 }
 
-resolve_structure <- function(records, sampled_web = NULL) {
+resolve_structure <- function(records, sampled_web = NULL, without = character()) {
   declared_species <- records$recipes[["species"]]
   declared_web <- records$recipes[["food_web"]]
   if (!is.null(sampled_web)) declared_web <- sampled_web
@@ -54,6 +54,10 @@ resolve_structure <- function(records, sampled_web = NULL) {
     explicit_web <- bp$id == "food_web"
     measured_web <- bp$id %in% trophic_weights && bp$variant %in% c("matrix", "edges")
     if (explicit_web || measured_web) {
+      if (measured_web && is.null(declared_web) && is_excluded_component("food_web", without)) {
+        end_abort(sprintf("%s requires a food web. Declare food_web() explicitly.", bp$id),
+                  "end_missing_component", id = bp$id, path = entry$path, missing = "food_web")
+      }
       if (explicit_web && !is.null(sampled_web)) bp <- sampled_web
       web <- if (explicit_web) bp else weighted_web(bp)
       index <- web_index_candidate(web)
@@ -78,7 +82,7 @@ resolve_structure <- function(records, sampled_web = NULL) {
   }
 
   index <- declared_species
-  if (is.null(index) && length(candidates)) {
+  if (is.null(index) && length(candidates) && !is_excluded_component("species", without)) {
     ranks <- vapply(candidates, `[[`, integer(1), "priority")
     first <- candidates[[which.min(ranks)]]
     index <- first$index
@@ -107,7 +111,12 @@ resolve_structure <- function(records, sampled_web = NULL) {
   if (!is.null(web)) {
     path <- records$paths$food_web[[1L]]
     if (is.null(labels)) {
-      end_abort("Declare species for an empty feeding-link table.", "end_missing_component",
+      message <- if (is_excluded_component("species", without)) {
+        "A food web requires species. Declare species() explicitly."
+      } else {
+        "Declare species for an empty feeding-link table."
+      }
+      end_abort(message, "end_missing_component",
                 id = "food_web", path = path, missing = "species")
     }
     adjacency <- materialise_web(web, labels, path)

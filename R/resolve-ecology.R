@@ -42,6 +42,9 @@ resolve_ecology <- function(spec, properties, records) {
   recipes <- records$recipes
   paths <- records$paths
   origins <- records$origins
+  needs_default <- function(id) {
+    is.null(recipes[[id]]) && !is_excluded_component(id, spec$without)
+  }
   install <- function(bp, path, origin) {
     recipes[[bp$id]] <<- bp
     paths[[bp$id]] <<- path
@@ -64,18 +67,19 @@ resolve_ecology <- function(spec, properties, records) {
       bioenergetic_response()
     parents <- list(growth, feeding)
     for (parent in parents) {
-      if (component_slots(parent$id) %in% component_slots(names(recipes))) next
+      if (component_slots(parent$id) %in% component_slots(names(recipes)) ||
+          is_excluded_component(parent$id, spec$without)) next
       parent_path <- paste0("default.", parent$id)
       install(parent, parent_path, "default")
       for (field in names(parent$value)) {
         child <- parent$value[[field]]
-        if (!is.null(child) && !child$id %in% names(recipes)) {
+        if (!is.null(child) && needs_default(child$id)) {
           install(child, paste(parent_path, field, sep = "."), "default")
         }
       }
     }
-    if (is.null(recipes$metabolism)) install(metabolism(preset), "default.metabolism", "default")
-    if (is.null(recipes$mortality)) install(mortality(0), "default.mortality", "default")
+    if (needs_default("metabolism")) install(metabolism(preset), "default.metabolism", "default")
+    if (needs_default("mortality")) install(mortality(0), "default.mortality", "default")
   }
   active_ids <- intersect(layer_ids, names(recipes))
   conflicts <- intersect(layer_incompatible_laws, names(recipes))
@@ -89,7 +93,7 @@ resolve_ecology <- function(spec, properties, records) {
   records$recipes <- recipes
   records$paths <- paths
   records$origins <- origins
-  nutrients <- resolve_nutrient_nodes(records, properties)
+  nutrients <- resolve_nutrient_nodes(records, properties, spec$without)
   records <- nutrients$records
   properties <- nutrients$properties
   recipes <- records$recipes
@@ -112,7 +116,7 @@ resolve_ecology <- function(spec, properties, records) {
       (request$id %in% c("attack_rate", "handling_time") && request$variant == "miele2019")
     ) "body_mass" else character()
     for (id in setdiff(required, names(recipes))) {
-      if (spec$policy == "manual") {
+      if (spec$policy == "manual" || is_excluded_component(id, spec$without)) {
         end_abort(sprintf("%s requires %s.", request$id, id), "end_missing_component",
                   id = request$id, missing = id, path = paths[[request$id]])
       }

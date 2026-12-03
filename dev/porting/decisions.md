@@ -79,6 +79,12 @@ For two species with biomass 0.5 each and nutrient pools of 1 and 3, R gives ric
 
 With no retained species there are no biomass shares to normalise. R reports zero effective species by convention. Julia v0.3.2 sums the empty entropy terms and returns `exp(0) = 1`. For example, with species biomasses `c(0.5, 0.25)` and a cutoff of `0.5`, R returns zero effective species even though total biomass is `0.75`. The cutoff applies to this observation's diversity calculation. [Julia diversity calculation](../../upstream/EcologicalNetworksDynamics.jl/src/diversity.jl) · [R community measures](../design/simulation-and-analysis.md#measuring-the-community)
 
+## Persistent exclusions for automatic providers
+
+**Accepted 3 December 2026 (`exclusions`).** In `default_model(..., without = ids)`, exclusions belong to the recipe. They apply during every build, including after additions, replacements and replay through `model_recipe()`. An exact component or family ID suppresses matching automatic defaults, inferred structure and on-demand dependencies. Excluding a selected law leaves its slot open. Explicit declarations and children embedded in an explicitly declared component can supply an excluded ID at any stage. Conflicting declarations and unmet requirements follow the usual build checks. [Component resolution](../design/r-api-proposal.md#how-components-resolve) · [R regression tests](../../tests/testthat/test-exclusions.R)
+
+For example, `default_model(web, without = "mortality")` builds an inspectable model with mortality missing. Supplying `mortality(0.1)` in that call or appending it later produces the same runnable model. Julia v0.3.2 scopes exclusions to an individual addition. It rejects an explicitly supplied exact match such as `Mortality(0.1)` with `without=Mortality` in the same call and accepts the provider in a later addition. [Julia addition rules](../../upstream/EcologicalNetworksDynamics.jl/src/Framework/add.jl) · [Upstream exclusion example](../../upstream/EcologicalNetworksDynamics.jl/test/user/05-default_model.jl)
+
 ## Proposed implementation
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
@@ -96,7 +102,6 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
 
 - For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
-- Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
 - Should v1 expose third-party component, resolver hook or property registration? Julia exports `@expose_data` and accepts hooks on `add!`. The R design currently describes built-in components. [Framework inventory](coverage-framework.tsv)
 - Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
 

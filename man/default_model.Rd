@@ -4,10 +4,17 @@
 \alias{default_model}
 \title{Assemble a specification with ecological defaults}
 \usage{
-default_model(...)
+default_model(..., without = character())
 }
 \arguments{
 \item{...}{Unnamed blueprints or bundles, as in \code{\link[=model_spec]{model_spec()}}.}
+
+\item{without}{Character vector of exact component or family IDs from
+\code{\link[=component_catalog]{component_catalog()}}. Suppress their automatic providers throughout the
+specification, including later additions and replay with \code{\link[=model_recipe]{model_recipe()}}.
+An explicit declaration, including a child embedded in a declared
+component, can supply an excluded ID. A missing requirement is reported
+when building the model.}
 }
 \value{
 An \code{end_spec} that can be extended with \code{+} or the native pipe.
@@ -26,4 +33,7 @@ independently of an active layer.
 \examples{
 m <- build_model(default_model(food_web(data.frame(consumer = "grazer", resource = "alga"))))
 m$metabolism
+partial <- default_model(food_web(list(grazer = "alga")), without = "mortality")
+has_component(build_model(partial), "mortality")
+build_model(partial + mortality(0.1))$mortality
 }
