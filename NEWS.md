@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* Inspect a simulation with `get_model()`, print its status and solver, plot species biomasses, or convert all saved species and nutrient observations to a long data frame.
+
 * Use `steady_state_control()` to stop when all species and nutrient rates meet your tolerances for consecutive observations. The solution reports the stopping time on the requested grid.
 
 * Schedule harvests, nutrient pulses and other state changes with `state_event()`. Saved observations include all updates at that time, and `extinctions()` identifies species removed by an intervention.
