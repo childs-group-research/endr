@@ -18,6 +18,14 @@
 #' negative net production unchanged. Custom functions receive the original
 #' quantity and the intensity-weighted sum of incoming actor biomasses.
 #'
+#' In classic feeding, interference from other consumers adds to the
+#' recipient's feeding denominator before multiplication by its body mass.
+#' Refuge changes each positive attack rate in both the intake numerator
+#' and the shared handling denominator. Its default divides the attack rate
+#' by one plus the incoming refuge effect on the prey. Zero baseline attack
+#' rates stay zero for every input format. Zero refuge intensity or an empty
+#' refuge topology bypasses the function entirely.
+#'
 #' @param ... For a full layer, supply `topology` as an actor-by-recipient
 #'   binary matrix, a named adjacency list, a table of `from` and `to`
 #'   endpoints, or a matching topology blueprint. For a separate component,

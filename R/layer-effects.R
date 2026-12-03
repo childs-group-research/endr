@@ -1,9 +1,12 @@
 # Each column of the layer receives the biomass of its incoming actors.
+layer_exposure <- function(layer, biomass) {
+  layer$intensity * as.numeric(Matrix::crossprod(layer$links, biomass))
+}
+
 # A recipient can occur more than once when applying a form to feeding links.
 layer_effect <- function(layer, name, values, recipients, biomass) {
   if (!length(values)) return(values)
-  incoming <- as.numeric(Matrix::crossprod(layer$links, biomass))
-  exposure <- layer$intensity * incoming[recipients]
+  exposure <- layer_exposure(layer, biomass)[recipients]
   form <- layer$functional_form
   fail <- function(k, message) {
     species <- colnames(layer$links)[recipients[k]]
@@ -33,4 +36,15 @@ layer_effect <- function(layer, name, values, recipients, biomass) {
   }, numeric(1))
   names(result) <- names(values)
   result
+}
+
+refuge_attack_rates <- function(layer, attacks, resources, biomass) {
+  if (is.null(layer) || layer$intensity == 0 || Matrix::nnzero(layer$links) == 0L) {
+    return(attacks)
+  }
+  # A zero baseline stays zero across input formats. All positive attacks
+  # use the form, including attacks on prey with no incoming refuge actors.
+  positive <- attacks > 0
+  attacks[positive] <- layer_effect(layer, "refuge", attacks[positive], resources[positive], biomass)
+  attacks
 }

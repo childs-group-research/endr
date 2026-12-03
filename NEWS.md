@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Simulate interference between consumers and refuge protection of prey with classic feeding. A zero attack rate stays zero under custom refuge functions for every input format, including sparse matrices that explicitly store zeros.
 * Simulate facilitation of producer growth and competition for space, separately or together. Each layer accepts its default effect or a custom scalar function.
 * Bundle layers with `nontrophic_layers()`. Compare the possible and realised links for each layer with `potential_links()` and `layer_links()`. Rows are actors and columns are recipients.
 * Assemble non-trophic layers for competition, facilitation, interference and refuge. Full layers select classic feeding under the default policy. Individual layer inputs can also be supplied independently.

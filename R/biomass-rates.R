@@ -31,9 +31,6 @@ make_biomass_plan <- function(adjacency, parameters, response, growth = "logisti
 }
 
 check_biomass_plan <- function(plan) {
-  if (any(c("interference", "refuge") %in% names(plan$layers))) {
-    end_abort("Simulation with interference or refuge feeding effects is not yet implemented.")
-  }
   p <- plan$parameters
   if (plan$growth == "nutrient_intake") {
     if (!length(plan$nutrient_labels)) {
@@ -108,8 +105,12 @@ biomass_fluxes <- function(state, plan) {
     weighted_prey <- plan$preference * abs(prey)^p$hill_exponent
     interference <- 1 + p$intraspecific_interference * biomass
     if (plan$response == "classic_response") {
-      attacks <- plan$attack_rate * weighted_prey
+      attack_rates <- refuge_attack_rates(plan$layers$refuge, plan$attack_rate, plan$resource, biomass)
+      attacks <- attack_rates * weighted_prey
       handling <- as.numeric(plan$by_consumer %*% (plan$handling_time * attacks))
+      if (!is.null(plan$layers$interference)) {
+        interference <- interference + layer_exposure(plan$layers$interference, biomass)
+      }
       response <- attacks / (plan$consumer_mass * (interference[i] + handling[i]))
     } else {
       total_prey <- as.numeric(plan$by_consumer %*% weighted_prey)

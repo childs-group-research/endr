@@ -18,6 +18,21 @@ The crossing gives every R solver the same biological event to estimate. Numeric
 
 **Accepted 2 December 2026 (`linear-default`).** Follow Julia v0.3.2 for both manual and default models. A linear response supplies a consumption rate of 1 and homogeneous preferences. Omitting assimilation efficiency leaves that component absent in the built model. Users can inspect the model at this stage. Julia’s ordinary simulation also accesses the efficiency matrix for species with an empty prey list, so this requirement applies even to a web with zero links. R reports `efficiency` among the missing components during the simulation readiness check. To simulate, add a separate declaration such as `efficiency(0.5)` or use the R shorthand `linear_response(efficiency = 0.5)`. The Miele efficiencies are available through `efficiency("miele2019")`. [Julia response declaration](../../upstream/EcologicalNetworksDynamics.jl/src/components/functional_responses.jl) · [Julia default selection](../../upstream/EcologicalNetworksDynamics.jl/src/default_model.jl) · [Julia consumption equation](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/consumption.jl)
 
+## Custom refuge functions and zero attack rates
+
+**Accepted 3 December 2026 (`layer-feeding-effects`).** In R a baseline attack rate of zero stays zero under every refuge function, including on a declared feeding link. Only positive baseline rates are passed to the function. This makes the same ecological parameters produce the same dynamics across scalar, matrix and edge inputs.
+
+Julia v0.3.2 applies a refuge function to the entries stored in the sparse attack-rate matrix. With positive refuge intensity, at least one refuge link and the custom function `(x, dx) -> x + 1`, the representation of a zero can change the resulting feeding rate. The default refuge function maps zero to zero in every case. [Julia refuge calculation](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/effect_nti.jl) · [Julia attack-rate expansion](../../upstream/EcologicalNetworksDynamics.jl/src/GraphDataInputs/expand.jl)
+
+In the pinned Julia run, consumers 3 and 4 each ate resources 1 and 2. Reading the four attacks in the order 3→1, 4→1, 3→2, 4→2 gave the following results for the same declared food web and refuge layer.
+
+| Input for attack rates | Initial attacks | Attacks after the custom refuge function |
+|---|---|---|
+| Dense matrix, or adjacency list explicitly supplying both zero rates | 0, 2, 3, 0 | 0, 3, 4, 0 |
+| Sparse matrix explicitly storing all four entries | 0, 2, 3, 0 | 1, 3, 4, 1 |
+
+R returns `0, 3, 4, 0` for both representations and for the equivalent edge table. The feeding links stay in the structural web. [R regression tests](../../tests/testthat/test-refuge-zero-attacks.R)
+
 ## Proposed implementation
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
@@ -35,7 +50,6 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
 
 - Should symmetric random layer draws sample only pairs eligible in both directions? [Random layer draws](../design/interaction-layers.md#random-draws-and-effect-functions)
-- Should a custom refuge function be able to turn an explicitly stored sparse zero attack rate into a positive rate? [Reproduced Julia case](#custom-refuge-functions-and-zero-attack-rates)
 - For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
 - Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
 - Should diversity measures applied to mixed species–nutrient solutions count species alone? [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
@@ -44,16 +58,3 @@ Use the pinned Julia behaviour as the reference and the agreed decisions above f
 - Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
 
 Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.
-
-### Custom refuge functions and zero attack rates
-
-**Open for `layer-feeding-effects`.** Julia v0.3.2 applies a refuge function to the entries stored in the sparse attack-rate matrix. With positive refuge intensity, at least one refuge link and the custom function `(x, dx) -> x + 1`, the representation of a zero can change the resulting feeding rate. The default refuge function maps zero to zero in every case. [Julia refuge calculation](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/effect_nti.jl) · [Julia attack-rate expansion](../../upstream/EcologicalNetworksDynamics.jl/src/GraphDataInputs/expand.jl)
-
-In the pinned Julia run, consumers 3 and 4 each ate resources 1 and 2. Reading the four attacks in the order 3→1, 4→1, 3→2, 4→2 gave the following results for the same declared food web and refuge layer.
-
-| Input for attack rates | Initial attacks | Attacks after the custom refuge function |
-|---|---|---|
-| Dense matrix, or adjacency list explicitly supplying both zero rates | 0, 2, 3, 0 | 0, 3, 4, 0 |
-| Sparse matrix explicitly storing all four entries | 0, 2, 3, 0 | 1, 3, 4, 1 |
-
-The existing R constructor normalizes those matrices to an identical attack-rate blueprint. The choice is whether to keep zero attacks at zero for all input representations, or preserve sparse storage information during model construction so the custom function can reproduce the second Julia result. The structural food web can include all four feeding links under either option. Record the choice and test both representations before verifying this row. [R matrix and topology conventions](../design/component-reference.md#reading-the-signatures)

@@ -65,6 +65,14 @@ and before predation and background mortality. The default competition
 function reduces positive net production to a minimum of zero and leaves
 negative net production unchanged. Custom functions receive the original
 quantity and the intensity-weighted sum of incoming actor biomasses.
+
+In classic feeding, interference from other consumers adds to the
+recipient's feeding denominator before multiplication by its body mass.
+Refuge changes each positive attack rate in both the intake numerator
+and the shared handling denominator. Its default divides the attack rate
+by one plus the incoming refuge effect on the prey. Zero baseline attack
+rates stay zero for every input format. Zero refuge intensity or an empty
+refuge topology bypasses the function entirely.
 }
 \examples{
 web <- food_web(list(snail = "kelp", urchin = c("kelp", "eelgrass")))
