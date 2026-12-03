@@ -4,7 +4,7 @@
 #' the recipients. In the food web, rows identify consumers and columns their
 #' resources. Producer-to-nutrient links occupy a separate rectangular matrix.
 #'
-#' @param x A built model or a topology snapshot from [get_topology()].
+#' @inheritParams live_nodes
 #' @param source,target Node compartments, each `"species"` or `"nutrients"`.
 #' @param edge An installed edge type. Choose `"trophic"`, `"competition"`,
 #'   `"facilitation"`, `"interference"` or `"refuge"`.

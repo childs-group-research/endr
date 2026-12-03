@@ -10,7 +10,8 @@ live_nodes(x, group = "species")
 n_live(x, group = "species")
 }
 \arguments{
-\item{x}{A built model or topology.}
+\item{x}{A built model, topology snapshot, or solution. A solution uses
+its final topology. Use \code{\link[=get_topology]{get_topology()}} with a date for an earlier view.}
 
 \item{group}{One of \code{"species"}, \code{"nutrients"}, \code{"producers"},
 \code{"consumers"}, \code{"prey"} or \code{"tops"}. Trophic roles refer to the

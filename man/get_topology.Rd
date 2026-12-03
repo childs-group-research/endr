@@ -5,19 +5,31 @@
 \alias{remove_species}
 \title{Inspect a model's topology or remove nodes from a copy}
 \usage{
-get_topology(x, ..., without_species = NULL, without_nutrients = NULL)
+get_topology(
+  x,
+  ...,
+  without_species = NULL,
+  without_nutrients = NULL,
+  date = NULL
+)
 
 remove_species(topology, species)
 }
 \arguments{
-\item{x}{A built model from \code{\link[=build_model]{build_model()}}.}
+\item{x}{A built model or a solution from \code{\link[=simulate_model]{simulate_model()}}.}
 
 \item{...}{Reserved. Supply selectors by their full argument names.}
 
 \item{without_species, without_nutrients}{Nodes to remove from the copy.
 Use exact labels, positive whole-number indices within the original
 compartment, or a logical vector in original order. \code{NULL} and empty
-selections remove nothing.}
+selections remove nothing. These selectors apply to model inputs.}
+
+\item{date}{For a solution, a finite date in the simulated interval.
+The snapshot excludes every species recorded as extinct at or before
+this date, including between saved observations. The default uses the
+end of the run. To make further hypothetical removals, pass the
+resulting topology to \code{\link[=remove_species]{remove_species()}}.}
 
 \item{topology}{A topology from \code{\link[=get_topology]{get_topology()}}.}
 

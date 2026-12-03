@@ -5,12 +5,17 @@
 #' Removing a node also removes all its incident links. The model's trophic
 #' roles and the indices of surviving nodes are preserved.
 #'
-#' @param x A built model from [build_model()].
+#' @param x A built model or a solution from [simulate_model()].
 #' @param ... Reserved. Supply selectors by their full argument names.
 #' @param without_species,without_nutrients Nodes to remove from the copy.
 #'   Use exact labels, positive whole-number indices within the original
 #'   compartment, or a logical vector in original order. `NULL` and empty
-#'   selections remove nothing.
+#'   selections remove nothing. These selectors apply to model inputs.
+#' @param date For a solution, a finite date in the simulated interval.
+#'   The snapshot excludes every species recorded as extinct at or before
+#'   this date, including between saved observations. The default uses the
+#'   end of the run. To make further hypothetical removals, pass the
+#'   resulting topology to [remove_species()].
 #' @return An `end_topology`. Use [live_nodes()] to look up the retained
 #'   labels and [food_web_matrix()] to inspect the remaining feeding links.
 #' @examples
@@ -18,9 +23,18 @@
 #' without_prey <- get_topology(m, without_species = "alga")
 #' live_nodes(without_prey, "consumers")
 #' @export
-get_topology <- function(x, ..., without_species = NULL, without_nutrients = NULL) {
+get_topology <- function(x, ..., without_species = NULL, without_nutrients = NULL, date = NULL) {
   if (...length()) end_abort("Supply topology arguments using their exact names.")
-  if (missing(x) || !inherits(x, "end_model")) end_abort("Supply a built model.")
+  if (missing(x)) end_abort("Supply a built model or a solution.")
+  if (inherits(x, "end_solution")) {
+    if (!missing(without_species) || !missing(without_nutrients)) {
+      end_abort("Use date with a solution. Apply hypothetical removals to its topology.")
+    }
+    removed <- extinctions(x, date)$index
+    return(get_topology(get_model(x), without_species = removed))
+  }
+  if (!inherits(x, "end_model")) end_abort("Supply a built model or a solution.")
+  if (!missing(date)) end_abort("The date argument requires a solution.")
   properties <- x[["properties"]]
   labels <- list()
   for (group in c("species", "nutrients")) {
@@ -45,7 +59,7 @@ get_topology <- function(x, ..., without_species = NULL, without_nutrients = NUL
 }
 
 as_end_topology <- function(x) {
-  if (missing(x)) end_abort("Supply a model or topology.")
+  if (missing(x)) end_abort("Supply a model, solution or topology.")
   if (inherits(x, "end_topology")) x else get_topology(x)
 }
 
@@ -89,7 +103,8 @@ remove_topology_nodes <- function(topology, group, select) {
 
 #' List or count live nodes in their original order
 #'
-#' @param x A built model or topology.
+#' @param x A built model, topology snapshot, or solution. A solution uses
+#'   its final topology. Use [get_topology()] with a date for an earlier view.
 #' @param group One of `"species"`, `"nutrients"`, `"producers"`,
 #'   `"consumers"`, `"prey"` or `"tops"`. Trophic roles refer to the
 #'   original food web.

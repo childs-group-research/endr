@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Query the topology of a simulation at any date in its realised interval. A species disappears from the snapshot at its recorded removal time, including between saved observations.
 * Inspect species and nutrient networks with `get_topology()`. Remove nodes from a copy, extract labelled adjacency matrices, and identify disconnected groups, isolated producers and consumers without a feeding path to a producer.
 
 * Inspect a simulation with `get_model()`, print its status and solver, plot species biomasses, or convert all saved species and nutrient observations to a long data frame.

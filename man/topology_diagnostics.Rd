@@ -14,7 +14,8 @@ isolated_producers(x)
 starving_consumers(x)
 }
 \arguments{
-\item{x}{A built model or topology.}
+\item{x}{A built model, topology snapshot, or solution. A solution uses
+its final topology. Use \code{\link[=get_topology]{get_topology()}} with a date for an earlier view.}
 }
 \value{
 \code{disconnected_components()} returns a list of topology snapshots,

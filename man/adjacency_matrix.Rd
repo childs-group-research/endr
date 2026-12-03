@@ -20,7 +20,8 @@ food_web_matrix(x, transpose = FALSE, prune = TRUE)
 trophic_adjacency(x)
 }
 \arguments{
-\item{x}{A built model or a topology snapshot from \code{\link[=get_topology]{get_topology()}}.}
+\item{x}{A built model, topology snapshot, or solution. A solution uses
+its final topology. Use \code{\link[=get_topology]{get_topology()}} with a date for an earlier view.}
 
 \item{source, target}{Node compartments, each \code{"species"} or \code{"nutrients"}.}
 
