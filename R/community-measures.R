@@ -7,10 +7,10 @@
 #' `exp(-sum(p * log(p)))` for the biomass shares of the retained species.
 #'
 #' @param x A numeric vector of species biomasses, a numeric matrix with
-#'   one observation per row and one species per column, or a species-only
-#'   solution. For a solution with dynamic nutrients, select its species
-#'   explicitly using [biomass_matrix()]. All values must be finite and
-#'   nonnegative.
+#'   one observation per row and one species per column, or a solution from
+#'   [simulate_model()]. For every solution, all four measures use the
+#'   species columns returned by [biomass_matrix()], including when the
+#'   model tracks nutrient pools. Biomasses must be finite and nonnegative.
 #' @param threshold One finite nonnegative biomass cutoff. The strict
 #'   comparison applies only to the analysis and leaves the run's extinction
 #'   records unchanged.
@@ -29,12 +29,7 @@ NULL
 
 community_matrix <- function(x) {
   if (missing(x)) end_abort("Supply species biomasses or a solution from simulate_model().")
-  if (inherits(x, "end_solution")) {
-    if (ncol(nutrient_matrix(x))) {
-      end_abort("Select biomass_matrix(x) to measure species in a solution with dynamic nutrients.")
-    }
-    x <- biomass_matrix(x)
-  }
+  if (inherits(x, "end_solution")) x <- biomass_matrix(x)
   if (!is.numeric(x) || (!is.null(dim(x)) && !is.matrix(x)) ||
       any(!is.finite(x)) || any(x < 0)) {
     end_abort("Supply finite nonnegative biomasses as a numeric vector or an observation-by-species matrix.")

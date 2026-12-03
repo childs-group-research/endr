@@ -18,10 +18,10 @@ shannon_diversity(x, threshold = 0)
 }
 \arguments{
 \item{x}{A numeric vector of species biomasses, a numeric matrix with
-one observation per row and one species per column, or a species-only
-solution. For a solution with dynamic nutrients, select its species
-explicitly using \code{\link[=biomass_matrix]{biomass_matrix()}}. All values must be finite and
-nonnegative.}
+one observation per row and one species per column, or a solution from
+\code{\link[=simulate_model]{simulate_model()}}. For every solution, all four measures use the
+species columns returned by \code{\link[=biomass_matrix]{biomass_matrix()}}, including when the
+model tracks nutrient pools. Biomasses must be finite and nonnegative.}
 
 \item{threshold}{One finite nonnegative biomass cutoff. The strict
 comparison applies only to the analysis and leaves the run's extinction
