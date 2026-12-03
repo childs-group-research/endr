@@ -73,6 +73,12 @@ Julia computes the feeding derivatives before resetting extinct species' state e
 
 For two species with biomass 0.5 each and nutrient pools of 1 and 3, R gives richness 2, persistence 1, total biomass 1 and effective Shannon diversity 2. Julia v0.3.2 applies the same formulas to all four stored states and returns 4, 1, 5 and approximately 2.971, respectively. With a strict cutoff of 0.5, R persistence is 0 and Julia persistence is 0.5. [Julia diversity methods](../../upstream/EcologicalNetworksDynamics.jl/src/diversity.jl)
 
+## Effective Shannon diversity for an empty community
+
+**Accepted 3 December 2026 (`empty-diversity`).** At each observation, `shannon_diversity(x, threshold)` returns zero when no species has biomass strictly greater than `threshold`. This includes a vector with zero species, an all-zero observation and an observation whose largest biomass equals the cutoff. With exactly one species above the cutoff, effective diversity is one. Positive nutrient pools in a mixed solution contribute to neither count. [R regression tests](../../tests/testthat/test-diversity-boundaries.R)
+
+With no retained species there are no biomass shares to normalise. R reports zero effective species by convention. Julia v0.3.2 sums the empty entropy terms and returns `exp(0) = 1`. For example, with species biomasses `c(0.5, 0.25)` and a cutoff of `0.5`, R returns zero effective species even though total biomass is `0.75`. The cutoff applies to this observation's diversity calculation. [Julia diversity calculation](../../upstream/EcologicalNetworksDynamics.jl/src/diversity.jl) · [R community measures](../design/simulation-and-analysis.md#measuring-the-community)
+
 ## Proposed implementation
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
@@ -91,7 +97,6 @@ Use the pinned Julia behaviour as the reference and the agreed decisions above f
 
 - For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
 - Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
-- Should effective Shannon diversity be zero for an empty retained community? Julia's calculation returns one. [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
 - Should v1 expose third-party component, resolver hook or property registration? Julia exports `@expose_data` and accepts hooks on `add!`. The R design currently describes built-in components. [Framework inventory](coverage-framework.tsv)
 - Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
 

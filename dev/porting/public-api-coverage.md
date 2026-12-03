@@ -69,7 +69,8 @@ The fixture crosses each construction path and law choice with temperature absen
 | Dynamic output | R provides species and nutrient projections, a long table, dated topology queries and diagnostic conditions. A logistic run with structural nutrient nodes has zero nutrient state columns. Julia's nutrient index query can name positions beyond that run's actual state. R rejects surplus nutrient initials for logistic growth. | `state-order`, `solution-views`, `run-diagnostics`, `dated-topology` |
 | Symmetric non-trophic layers | A symmetric draw uses only pairs eligible in both directions. Julia assumes a reciprocal pool and can add an ineligible reverse. | [`asymmetric-pool`](decisions.md#symmetric-sampling-of-non-trophic-links) |
 | Community measures | R computes richness, persistence, total biomass and effective Shannon diversity from the species biomass columns of each solution. Julia includes nutrient states in these calculations when the model integrates nutrients. | [`mixed-state-metrics`](decisions.md#community-measures-in-mixed-solutions) |
-| Open choices with observable consequences | Draw bounds, persistent exclusions, empty Shannon diversity, direct child overrides on raw blueprints and third-party authoring are tracked individually. The decision record distinguishes approved departures from proposals. | [Open decision tasks](decisions.md#decisions-still-open) |
+| Effective Shannon diversity | R returns zero for an observation when no species exceeds the cutoff. Julia returns one for the empty retained set. | [`empty-diversity`](decisions.md#effective-shannon-diversity-for-an-empty-community) |
+| Open choices with observable consequences | Draw bounds, persistent exclusions, direct child overrides on raw blueprints and third-party authoring are tracked individually. The decision record distinguishes approved departures from proposals. | [Open decision tasks](decisions.md#decisions-still-open) |
 
 ## Keeping the coverage current
 

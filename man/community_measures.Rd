@@ -30,8 +30,9 @@ records unchanged.}
 \value{
 One value per observation, in input order. Richness is integer.
 The other measures return doubles. Persistence returns \code{NA_real_} for
-zero input species. Shannon diversity currently requires at least one
-species above the cutoff in each observation.
+zero input species. Effective Shannon diversity is zero for each
+observation with no species above the cutoff and one for a single
+species above it.
 }
 \description{
 Each observation is analysed separately. Richness counts species whose
@@ -46,4 +47,5 @@ richness(community)
 persistence(community)
 total_biomass(community)
 shannon_diversity(community)
+shannon_diversity(community, threshold = 0.5) # 0, then 1
 }

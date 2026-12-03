@@ -16,14 +16,16 @@
 #'   records unchanged.
 #' @return One value per observation, in input order. Richness is integer.
 #'   The other measures return doubles. Persistence returns `NA_real_` for
-#'   zero input species. Shannon diversity currently requires at least one
-#'   species above the cutoff in each observation.
+#'   zero input species. Effective Shannon diversity is zero for each
+#'   observation with no species above the cutoff and one for a single
+#'   species above it.
 #' @examples
 #' community <- rbind(c(alga = 0.5, kelp = 0.5), c(alga = 0, kelp = 0.8))
 #' richness(community)
 #' persistence(community)
 #' total_biomass(community)
 #' shannon_diversity(community)
+#' shannon_diversity(community, threshold = 0.5) # 0, then 1
 #' @name community_measures
 NULL
 
@@ -74,9 +76,7 @@ shannon_diversity <- function(x, threshold = 0) {
   vapply(seq_len(nrow(values)), function(i) {
     row <- values[i, ]
     retained <- row[row > threshold]
-    if (!length(retained)) {
-      end_abort(sprintf("Shannon diversity for an empty retained community is awaiting a porting decision (observation %d).", i))
-    }
+    if (!length(retained)) return(0)
     # Scaling before summation also works when the original biomass sum
     # exceeds the floating-point range. A vanishing share contributes zero.
     weights <- retained / max(retained)

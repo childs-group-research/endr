@@ -34,5 +34,18 @@ test_that("community measures on mixed solutions use species at every observatio
   expect_identical(total_biomass(full_state), c(5, 4, 3.5))
   expect_equal(shannon_diversity(full_state)[1], 2.9710040966100055, tolerance = 1e-14)
   expect_identical(persistence(run, threshold = 0.5), c(0, 0, 0))
+  expect_identical(shannon_diversity(run, threshold = 0.5), c(0, 0, 0))
   expect_identical(persistence(full_state, threshold = 0.5), c(0.5, 0.25, 0.25))
+})
+
+test_that("effective Shannon diversity is zero for each empty retained community", {
+  expect_identical(shannon_diversity(numeric(0)), 0)
+  expect_identical(shannon_diversity(c(0, 0)), 0)
+  expect_identical(shannon_diversity(matrix(numeric(0), nrow = 2L, ncol = 0L)), c(0, 0))
+
+  biomass <- rbind(c(2, 0), c(0.25, 0.5), c(1, 1))
+  expect_equal(shannon_diversity(biomass, threshold = 0.5), c(1, 0, 2), tolerance = 1e-14)
+  expect_identical(richness(biomass, threshold = 0.5), c(1L, 0L, 2L))
+  expect_identical(persistence(biomass, threshold = 0.5), c(0.5, 0, 1))
+  expect_identical(total_biomass(biomass), c(2, 0.75, 2))
 })
