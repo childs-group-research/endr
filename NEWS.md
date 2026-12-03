@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* Inspect species and nutrient networks with `get_topology()`. Remove nodes from a copy, extract labelled adjacency matrices, and identify disconnected groups, isolated producers and consumers without a feeding path to a producer.
+
 * Inspect a simulation with `get_model()`, print its status and solver, plot species biomasses, or convert all saved species and nutrient observations to a long data frame.
 
 * Use `steady_state_control()` to stop when all species and nutrient rates meet your tolerances for consecutive observations. The solution reports the stopping time on the requested grid.
