@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* Compute richness, persistence, total biomass and effective Shannon diversity for species observations or time series. For a simulation with dynamic nutrients, `biomass_matrix()` selects the species explicitly.
+
 * Query the topology of a simulation at any date in its realised interval. A species disappears from the snapshot at its recorded removal time, including between saved observations.
 * Inspect species and nutrient networks with `get_topology()`. Remove nodes from a copy, extract labelled adjacency matrices, and identify disconnected groups, isolated producers and consumers without a feeding path to a producer.
 

@@ -80,7 +80,7 @@ The Julia `simulate` docstring says `1e-5` for extinction, while its executable 
 
 ## Measuring the community
 
-The species-only projection and the empty-community Shannon result below are draft choices. Both have [open decision tasks](../porting/decisions.md#decisions-still-open). Nonempty species-only inputs can already be used for parity tests.
+The four measures below are implemented for species biomasses. The remaining choices concern which compartments to use when a mixed solution is supplied directly and what effective Shannon diversity to report when no species exceeds the cutoff. [Open decision tasks](../porting/decisions.md#decisions-still-open)
 
 ```r
 richness(x, threshold = 0)
@@ -89,16 +89,18 @@ total_biomass(x)
 shannon_diversity(x, threshold = 0)
 ```
 
-`x` accepts an `end_solution`, a single numeric vector of species biomasses, or a numeric matrix with times in rows and species in columns. A solution is projected to `biomass_matrix(x)` first. Vectors yield one value. Matrices and solutions yield one value per row in input order, with no averaging or interpolation. All entries must be finite and nonnegative. `threshold` is one nonnegative finite scalar, in biomass units. It defines an analytical cutoff independent of extinction events.
+`x` accepts a species-only `end_solution`, a single numeric vector of species biomasses, or a numeric matrix with times in rows and species in columns. To measure species in a solution with dynamic nutrients, pass `biomass_matrix(run)` explicitly. Vectors yield one value. Matrices and solutions yield one value per row in input order, with no averaging or interpolation. All entries must be finite and nonnegative. `threshold` is one nonnegative finite scalar, in biomass units. It defines an analytical cutoff independent of extinction events.
 
 | Function | Per-observation definition | Result on `c(0, 0)` |
 |---|---|---|
 | `richness` | Integer count with `B_i > threshold`. | `0L` |
 | `persistence` | Richness divided by the total number of input species, including initially extinct species. | `0` |
 | `total_biomass` | Sum of all species biomasses as a double. | `0` |
-| `shannon_diversity` | Effective number of species (Hill number of order 1). Keep `B_i > threshold`, form `p_i = B_i / sum(B_retained)`, then return `exp(-sum(p_i * log(p_i)))`. For two equally abundant surviving species the answer is `2`. | `0` |
+| `shannon_diversity` | Effective number of species (Hill number of order 1). Keep `B_i > threshold`, form `p_i = B_i / sum(B_retained)`, then return `exp(-sum(p_i * log(p_i)))`. For two equally abundant surviving species the answer is `2`. | Open decision |
 
-With zero input species, persistence is `NA_real_` (zero denominator), richness is `0L` and both other measures are `0`. Julia’s outer diversity methods map over the entire stored state, which can contain nutrients. Its empty retained set also gives an effective diversity of `1` from `exp(0)`. The proposed R definitions assign the empty community a diversity of `0` and restrict all solution metrics to species. The analysis guide describes these as species metrics. The stability guide refers readers to EcoNetPostProcessing.jl. Legacy functions such as `community_cv`, `species_cv`, `synchrony`, `evenness`, and `simpson` under `Internals` are outside the top-level v1 contract. The time grid and biomass matrix are directly available for these calculations in R. [Julia diversity source](../../upstream/EcologicalNetworksDynamics.jl/src/diversity.jl) · [Output-analysis guide](../../upstream/EcologicalNetworksDynamics.jl/docs/src/man/output-analysis.md) · [Stability guide](../../upstream/EcologicalNetworksDynamics.jl/docs/src/man/stability.md)
+R scales the retained biomasses by the largest one before computing their shares. This preserves effective diversity when a direct sum overflows. For instance, three species with biomass `1e308` each still have effective diversity 3. [Numerical regression tests](../../tests/testthat/test-community-measures.R)
+
+With zero input species, persistence is `NA_real_` (zero denominator), richness is `0L` and total biomass is `0`. Julia’s outer diversity methods map over the entire stored state, which can contain nutrients. Its empty retained set also gives an effective diversity of `1` from `exp(0)`. The proposed R definitions assign the empty community a diversity of `0` and restrict all solution metrics to species. The analysis guide describes these as species metrics. The stability guide refers readers to EcoNetPostProcessing.jl. Legacy functions such as `community_cv`, `species_cv`, `synchrony`, `evenness`, and `simpson` under `Internals` are outside the top-level v1 contract. The time grid and biomass matrix are directly available for these calculations in R. [Julia diversity source](../../upstream/EcologicalNetworksDynamics.jl/src/diversity.jl) · [Output-analysis guide](../../upstream/EcologicalNetworksDynamics.jl/docs/src/man/output-analysis.md) · [Stability guide](../../upstream/EcologicalNetworksDynamics.jl/docs/src/man/stability.md)
 
 ## Topology before and after extinction
 
@@ -138,5 +140,5 @@ Installing both a food web and nutrient nodes in Julia adds trophic links from e
 ## Observable examples for parity checks
 
 - Supply `initial = c(grazer = 0.1, alga = 0.8)` for the example above. `biomass_matrix(run, "alga")[1, 1]` is `0.8` for either species order in the input.
-- For a nutrient-intake model with two species, two nutrient nodes and initial values `initial = 0.5, nutrients = 2`, the first saved state is `c(0.5, 0.5, 2, 2)` in canonical order. `richness(run)[1]` is `2L`, `total_biomass(run)[1]` is `1`, and `shannon_diversity(run)[1]` is `2` within floating-point tolerance.
+- For a nutrient-intake model with two species, two nutrient nodes and initial values `initial = 0.5, nutrients = 2`, the first saved state is `c(0.5, 0.5, 2, 2)` in canonical order. Set `B <- biomass_matrix(run)`. Then `richness(B)[1]` is `2L`, `total_biomass(B)[1]` is `1`, and `shannon_diversity(B)[1]` is `2` within floating-point tolerance.
 - Start the example above at time `5` with `initial = c(alga = 0, grazer = 0.1)`. `extinctions(run, date = 5)` records `alga` at `5`. `starving_consumers(get_topology(run, date = 5))$name` is `"grazer"`. With pruning disabled the reduced trophic matrix still has two rows and two columns.
