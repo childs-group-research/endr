@@ -40,9 +40,12 @@ solver_control <- function(engine = "deSolve", method = "lsodar", rtol = 1e-8,
                  atol = as.double(atol), options = options), class = "end_solver_control")
 }
 
-solve_continuous <- function(plan, initial, times, solver) {
+solve_segment <- function(plan, initial, times, solver, live, threshold) {
   controls <- solver_control(solver$engine, solver$method, solver$rtol, solver$atol,
                              solver$options)
+  times <- as.double(times)
+  active <- if (is.null(threshold)) integer() else which(live)
+  if (length(threshold) == 1L) threshold <- rep(threshold, length(live))
   backend_warnings <- character()
   fail <- function(reason, last_time = times[[1L]]) {
     diagnostic <- paste(unique(c(reason, backend_warnings)), collapse = " ")
@@ -50,10 +53,32 @@ solve_continuous <- function(plan, initial, times, solver) {
               "end_solver_error", engine = controls$engine, method = controls$method,
               last_time = last_time, backend_message = diagnostic)
   }
-  rhs <- function(t, y, parms) list(biomass_rates(t, y, parms))
+  rates <- function(t, y) biomass_rates(t, y, plan, live = live)
+  rhs <- function(t, y, parms) list(rates(t, y))
   args <- c(list(y = initial, times = times, func = rhs, parms = plan,
                  method = controls$method, rtol = controls$rtol, atol = controls$atol),
             controls$options)
+  if (length(active)) {
+    start_gap <- initial[active] - threshold[active]
+    start_slope <- rates(times[1L], initial)[active]
+    falling <- start_slope < 0
+    if (any(falling)) {
+      first <- min(start_gap[falling] / -start_slope[falling])
+      if (times[1L] + first <= times[1L]) {
+        fail("Extinction root is too close to the segment start to advance time.")
+      }
+      # RADAU's automatic first step can straddle a very close starting
+      # root without registering it. Start inside the estimated interval.
+      if (controls$method == "radau" && first < 1e-6) {
+        args$hini <- min(c(args$hini, first))
+      }
+    }
+    args$rootfunc <- function(t, y, parms) {
+      downward_root_values(y[active] - threshold[active], rates(t, y)[active], start_gap)
+    }
+    args$events <- list(func = function(t, y, parms) y, root = TRUE,
+                        terminalroot = seq_along(active))
+  }
   out <- tryCatch(
     withCallingHandlers(do.call(deSolve::ode, args), warning = function(w) {
       backend_warnings <<- c(backend_warnings, conditionMessage(w))
@@ -69,8 +94,7 @@ solve_continuous <- function(plan, initial, times, solver) {
   # Read by position because an ecological state can have the name 'time'.
   observed <- as.double(out[, 1L])
   states <- out[, -1L, drop = FALSE]
-  bad <- which(!is.finite(observed) |
-                 rowSums(!is.finite(states) | states < -controls$atol) > 0L)
+  bad <- which(!is.finite(observed) | rowSums(!is.finite(states)) > 0L)
   if (length(bad)) {
     previous <- max(1L, bad[[1L]] - 1L)
     last_time <- if (bad[[1L]] == 1L) times[[1L]] else observed[[previous]]
@@ -78,16 +102,74 @@ solve_continuous <- function(plan, initial, times, solver) {
   }
   status <- attr(out, "istate", exact = TRUE)[1L]
   success <- if (controls$method == "lsodar") 2L else 1L
-  last_time <- observed[[length(observed)]]
-  if (length(status) != 1L || is.na(status) || status != success) {
+  root_status <- if (controls$method == "lsodar") 3L else -2L
+  last <- length(observed)
+  last_time <- observed[last]
+  root <- length(active) > 0L && identical(status, root_status)
+  if (!root && !identical(status, success)) {
     fail(sprintf("Solver return code %s.", paste(status, collapse = " ")), last_time)
   }
-  if (!identical(observed, as.double(times))) {
+  if (!root && !identical(observed, times)) {
     fail("The solver did not return the complete observation grid.", last_time)
   }
+  extinct <- integer()
+  if (length(active)) {
+    if (root) {
+      logged <- attr(out, "troot", exact = TRUE)
+      if (length(logged) != 1L || !is.finite(logged) ||
+          abs(logged - last_time) > root_time_roundoff(last_time)) {
+        fail("Terminal status without a matching root time.", last_time)
+      }
+      before <- observed[-last]
+      if (!identical(before, times[seq_along(before)]) || last_time < times[1L] ||
+          last_time > times[length(times)] + root_time_roundoff(last_time) ||
+          (length(before) && last_time < before[length(before)] - root_time_roundoff(last_time))) {
+        fail("Invalid observation grid at the reported extinction.", last_time)
+      }
+    }
+    # LSODAR can report ordinary completion for a root at the final time.
+    y <- as.numeric(states[last, ])
+    slope <- rates(last_time, y)
+    hit <- segment_crossing(active, threshold, y, slope, last_time, root)
+    extinct <- hit$indices
+    if (root) {
+      if (!length(extinct)) fail("No downward crossing at the reported root.", last_time)
+      # Refine the backend's root estimate with its local slope. In particular,
+      # RADAU may return a state slightly beyond the first crossing.
+      estimate <- last_time + hit$offset
+      finish <- times[length(times)]
+      corrected <- min(estimate, finish)
+      if (estimate > finish + root_time_roundoff(finish)) extinct <- integer()
+      nearest <- times[-1L][which.min(abs(times[-1L] - corrected))]
+      if (abs(corrected - nearest) <= root_time_roundoff(corrected)) corrected <- nearest
+      if (corrected <= times[1L]) fail("Extinction root made no time progress.", times[1L])
+      states[last, ] <- y + (corrected - last_time) * slope
+      states[last, extinct] <- threshold[extinct]
+      observed[last] <- corrected
+      # RADAU can return both the observation and a root one ULP later.
+      keep <- c(which(observed[-last] < corrected), last)
+      observed <- observed[keep]
+      states <- states[keep, , drop = FALSE]
+      if (!identical(observed[-length(observed)], times[times < corrected])) {
+        fail("Incomplete observation grid before the reported extinction.", corrected)
+      }
+    }
+    # A backend can ignore a root effectively coincident with the beginning
+    # of its segment. Never return an apparently successful live trajectory
+    # through a material downward crossing in this case.
+    tolerance <- controls$atol + controls$rtol * threshold[active]
+    below <- sweep(states[, active, drop = FALSE], 2L, threshold[active] - tolerance, "<")
+    missed <- which(rowSums(below) > 0L)
+    if (length(missed)) {
+      fail("A live species passed below its extinction threshold without a located crossing.",
+           observed[max(1L, missed[1L] - 1L)])
+    }
+  }
+  bad <- which(rowSums(!is.finite(states) | states < -controls$atol) > 0L)
+  if (length(bad)) fail("Invalid state value.", observed[max(1L, bad[1L] - 1L)])
   # Retain any diagnostic issued on a successful integration.
   for (note in unique(backend_warnings)) warning(note, call. = FALSE)
   states[states < 0] <- 0
   dimnames(states) <- list(NULL, c(plan$labels, plan$nutrient_labels))
-  states
+  list(time = observed, states = states, extinct = extinct)
 }

@@ -63,11 +63,12 @@ check_biomass_plan <- function(plan) {
   invisible(plan)
 }
 
-biomass_fluxes <- function(state, plan) {
+biomass_fluxes <- function(state, plan, live = rep(TRUE, length(plan$labels))) {
   p <- plan$parameters
   biomass <- stats::setNames(as.numeric(state[seq_along(plan$labels)]), plan$labels)
+  biomass[!live] <- 0
   production <- stats::setNames(numeric(length(biomass)), plan$labels)
-  producers <- plan$producer
+  producers <- plan$producer[live[plan$producer]]
   if (plan$growth == "nutrient_intake") {
     labels <- plan$nutrient_labels
     nutrient <- stats::setNames(as.numeric(state[length(biomass) + seq_along(labels)]), labels)
@@ -75,7 +76,8 @@ biomass_fluxes <- function(state, plan) {
     for (j in seq_along(nutrient)) {
       # When the pool is empty its saturation is zero, including at K = 0.
       n <- nutrient[[j]]
-      fraction <- if (n == 0) 0 else n / (n + p$nutrient_half_saturation[, j])
+      half_saturation <- p$nutrient_half_saturation[live[plan$producer], j]
+      fraction <- if (n == 0) 0 else n / (n + half_saturation)
       limitation <- pmin(limitation, fraction)
     }
     production[producers] <- p$growth_rate[producers] * biomass[producers] * limitation
@@ -103,9 +105,15 @@ biomass_fluxes <- function(state, plan) {
     response <- plan$weighted_consumption_rate * prey
   } else {
     weighted_prey <- plan$preference * abs(prey)^p$hill_exponent
+    # An extinct resource contributes nothing even at Hill power zero (0^0 = 1).
+    # Keep the original diet weights of the surviving resources.
+    active_link <- live[i] & live[plan$resource]
+    weighted_prey[!active_link] <- 0
     interference <- 1 + p$intraspecific_interference * biomass
     if (plan$response == "classic_response") {
-      attack_rates <- refuge_attack_rates(plan$layers$refuge, plan$attack_rate, plan$resource, biomass)
+      attack_rates <- plan$attack_rate
+      attack_rates[!active_link] <- 0
+      attack_rates <- refuge_attack_rates(plan$layers$refuge, attack_rates, plan$resource, biomass)
       attacks <- attack_rates * weighted_prey
       handling <- as.numeric(plan$by_consumer %*% (plan$handling_time * attacks))
       if (!is.null(plan$layers$interference)) {
@@ -142,7 +150,7 @@ biomass_fluxes <- function(state, plan) {
   if (plan$growth == "nutrient_intake") {
     # Content is per unit of produced biomass. Production already includes
     # the biomass of each producer, including when it later feeds a consumer.
-    uptake <- as.numeric(crossprod(p$nutrient_concentration, production[producers]))
+    uptake <- as.numeric(crossprod(p$nutrient_concentration, production[plan$producer]))
     flux$nutrient_uptake <- stats::setNames(uptake, labels)
     flux$nutrient_supply_flux <- p$nutrient_turnover * (p$nutrient_supply - nutrient)
     flux$nutrient_derivative <- flux$nutrient_supply_flux - flux$nutrient_uptake
@@ -152,6 +160,6 @@ biomass_fluxes <- function(state, plan) {
 }
 
 # The first argument follows the ODE solver interface for autonomous equations.
-biomass_rates <- function(time, state, plan) {
-  biomass_fluxes(state, plan)$derivative
+biomass_rates <- function(time, state, plan, live = rep(TRUE, length(plan$labels))) {
+  biomass_fluxes(state, plan, live)$derivative
 }

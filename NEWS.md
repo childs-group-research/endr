@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* Simulations now remove species at their first downward threshold crossing. Set per-species thresholds with `extinction_control()` and inspect removal times with `extinctions()`. An extinct prey contributes zero to consumption and handling, including at Hill exponent zero.
+
 * Symmetric layer draws use only pairs eligible in both directions. For facilitation and refuge, one-way links remain available in directed draws.
 
 * Draw non-trophic links by count or connectance. A build seed reproduces the food web and its layers together. Use `model_recipe()` to reuse the realised links in another model.

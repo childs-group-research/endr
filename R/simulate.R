@@ -2,7 +2,8 @@
 #'
 #' Solve the species biomass equations and, for nutrient-limited growth,
 #' the nutrient abundance equations at the requested times. Both LSODAR and
-#' RADAU support continuous integration with extinction disabled.
+#' RADAU locate downward crossings of species extinction thresholds between
+#' observations.
 #'
 #' @param model A built model or specification to build once before integration.
 #' @param initial Nonnegative finite initial biomasses. Supply an unnamed scalar
@@ -14,10 +15,12 @@
 #'   fully named vector. All values must be finite and nonnegative. Models
 #'   with logistic growth use `NULL` even if nutrient nodes were declared.
 #' @param solver Controls from [solver_control()].
-#' @param extinction Use `NULL` for continuous integration without removals.
+#' @param extinction Controls from [extinction_control()]. Use `NULL` to
+#'   disable threshold detection. Species initially at zero stay extinct.
 #' @return An `end_solution` with saved `time`, `status` and `solver`.
 #'   Use [state_index()] to see the integrated state order and [biomass_matrix()]
-#'   or [nutrient_matrix()] to extract observations by compartment.
+#'   or [nutrient_matrix()] to extract observations by compartment. Read
+#'   removal times and causes with [extinctions()].
 #' @examples
 #' web <- food_web(data.frame(consumer = "grazer", resource = "alga"))
 #' run <- simulate_model(default_model(web), c(alga = 0.5, grazer = 0.1),
@@ -25,9 +28,11 @@
 #' biomass_matrix(run)
 #' @export
 simulate_model <- function(model, initial, times, ..., nutrients = NULL,
-                           solver = solver_control(), extinction = NULL) {
+                           solver = solver_control(), extinction = extinction_control()) {
   if (...length()) end_abort("Unknown simulation argument. Pass solver settings in solver_control().")
-  if (!is.null(extinction)) end_abort("This continuous solver requires extinction = NULL.")
+  if (!is.null(extinction) && !inherits(extinction, "end_extinction_control")) {
+    end_abort("Supply extinction_control() or NULL.")
+  }
   if (!inherits(solver, "end_solver_control")) end_abort("Supply a solver_control() object.")
   if (inherits(model, "end_spec")) model <- build_model(model)
   check_model(model)
@@ -46,12 +51,13 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
     end_abort("This growth law has no nutrient states. Supply nutrients = NULL.")
   }
   if (length(nutrient_labels)) nutrients <- align_initial_state(nutrients, nutrient_labels, "nutrients")
-  values <- solve_continuous(plan, c(biomass, nutrients), times, solver)
+  run <- integrate_extinctions(plan, c(biomass, nutrients), times, solver, extinction)
   species_columns <- seq_along(biomass)
   nutrient_columns <- length(biomass) + seq_along(nutrient_labels)
   structure(list(time = times, status = "completed", solver = solver,
-                 model = model, biomass = values[, species_columns, drop = FALSE],
-                 nutrients = values[, nutrient_columns, drop = FALSE]), class = "end_solution")
+                 model = model, extinction = extinction, extinctions = run$log,
+                 biomass = run$states[, species_columns, drop = FALSE],
+                 nutrients = run$states[, nutrient_columns, drop = FALSE]), class = "end_solution")
 }
 
 align_initial_state <- function(x, labels, compartment) {

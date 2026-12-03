@@ -11,7 +11,7 @@ simulate_model(
   ...,
   nutrients = NULL,
   solver = solver_control(),
-  extinction = NULL
+  extinction = extinction_control()
 )
 }
 \arguments{
@@ -31,17 +31,20 @@ with logistic growth use \code{NULL} even if nutrient nodes were declared.}
 
 \item{solver}{Controls from \code{\link[=solver_control]{solver_control()}}.}
 
-\item{extinction}{Use \code{NULL} for continuous integration without removals.}
+\item{extinction}{Controls from \code{\link[=extinction_control]{extinction_control()}}. Use \code{NULL} to
+disable threshold detection. Species initially at zero stay extinct.}
 }
 \value{
 An \code{end_solution} with saved \code{time}, \code{status} and \code{solver}.
 Use \code{\link[=state_index]{state_index()}} to see the integrated state order and \code{\link[=biomass_matrix]{biomass_matrix()}}
-or \code{\link[=nutrient_matrix]{nutrient_matrix()}} to extract observations by compartment.
+or \code{\link[=nutrient_matrix]{nutrient_matrix()}} to extract observations by compartment. Read
+removal times and causes with \code{\link[=extinctions]{extinctions()}}.
 }
 \description{
 Solve the species biomass equations and, for nutrient-limited growth,
 the nutrient abundance equations at the requested times. Both LSODAR and
-RADAU support continuous integration with extinction disabled.
+RADAU locate downward crossings of species extinction thresholds between
+observations.
 }
 \examples{
 web <- food_web(data.frame(consumer = "grazer", resource = "alga"))

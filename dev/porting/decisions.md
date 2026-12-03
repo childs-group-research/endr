@@ -12,7 +12,7 @@
 
 The crossing gives every R solver the same biological event to estimate. Numerical estimates can differ within tolerance. Julia v0.3.2 checks for a positive subthreshold biomass at an accepted integration step and records the removal at the detecting step. This deliberate R timing choice can affect subsequent trajectories. Use an analytic event time to test the R rule. Use the Julia reference to test continuous dynamics with extinction detection disabled. [Julia extinction callback](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/simulate.jl) · [Solver design](../design/implementation-architecture.md#locating-downward-threshold-crossings)
 
-**Acceptance case.** Start one producer at biomass 1 with zero growth and metabolic loss, mortality 1, and threshold 0.5. Before removal its biomass is `exp(-t)`. With observation times `c(0, 1, 2)`, expect one `"threshold"` event at `log(2)` and observed biomasses `c(1, 0, 0)`. Repeat with a finer grid. For each grid and each supported solver, compare the logged time to `log(2)` within `1e-7` model time units at `rtol = 1e-8`, `atol = 1e-14`. This tolerance is specific to the example. Its package-level test is planned.
+**Acceptance case.** Start one producer at biomass 1 with zero growth and metabolic loss, mortality 1, and threshold 0.5. Before removal its biomass is `exp(-t)`. With observation times `c(0, 1, 2)`, expect one `"threshold"` event at `log(2)` and observed biomasses `c(1, 0, 0)`. Repeat with a finer grid. For each grid and each supported solver, compare the logged time to `log(2)` within `1e-7` model time units at `rtol = 1e-8`, `atol = 1e-14`. This tolerance is specific to the example. [Package-level extinction tests](../../tests/testthat/test-extinction.R)
 
 ## Linear feeding efficiency
 
@@ -39,35 +39,11 @@ R returns `0, 3, 4, 0` for both representations and for the equivalent edge tabl
 
 For example, a grazer can facilitate kelp, whereas only a producer can receive recruitment facilitation in this model. Adding the reverse arrow would violate the definition of the layer. Julia v0.3.2 assumes a reciprocal mask when constructing a symmetric draw, so on a mixed mask its answer can depend on species order or contain an ineligible reverse. [Julia eligibility and sampler](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/inputs/nontrophic_interactions.jl) · [R regression tests](../../tests/testthat/test-asymmetric-layer-sampling.R)
 
-## Proposed implementation
+## Feeding on an extinct prey at Hill exponent zero
 
-The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
+**Accepted 3 December 2026 (`extinction-crossing`).** A prey recorded as extinct contributes zero to feeding intake and the shared feeding denominator, including at Hill exponent zero. Surviving prey retain their original diet weights. The rule applies from the recorded removal time onward and also covers species removed at initialization. [R extinction tests](../../tests/testthat/test-extinction.R)
 
-## Reading the porting map
-
-The [porting map](porting-map.tsv) gives the implementation order, prerequisites, acceptance criteria and test paths. For an R-specific choice, its Julia columns identify the reference behaviour and its R criterion states the intended difference. The [contributor workflow](../../CONTRIBUTING.md#choosing-and-handing-off-work) describes how to select, verify and hand off a task.
-
-The [public API coverage audit](public-api-coverage.md) connects exact upstream names to task IDs, records how the R interface differs and gives reference outcomes for every combination of growth, feeding, temperature and full layer subsets in the fixture.
-
-The first assignment builds a [named two-species food web](first-task.md) through both composition forms. The [second assignment](default-laws.md) resolves its default growth and feeding laws. Run `Rscript dev/porting/next-task.R` to find the current assignment.
-
-## Decisions still open
-
-Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
-
-- How should classic and bioenergetic feeding treat a recorded extinct prey when the Hill exponent is zero? [Two-species reproduction and proposed R rule](#feeding-on-an-extinct-prey-at-hill-exponent-zero)
-- For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
-- Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
-- Should diversity measures applied to mixed species–nutrient solutions count species alone? [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
-- Should effective Shannon diversity be zero for an empty retained community? Julia's calculation returns one. [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
-- Should v1 expose third-party component, resolver hook or property registration? Julia exports `@expose_data` and accepts hooks on `add!`. The R design currently describes built-in components. [Framework inventory](coverage-framework.tsv)
-- Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
-
-Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.
-
-### Feeding on an extinct prey at Hill exponent zero
-
-**Open for `extinction-crossing`.** Julia v0.3.2 accepts a Hill exponent of zero. In classic and bioenergetic feeding, the prey term contains `abs(B_prey)^h`. At zero biomass and zero exponent it evaluates to one. A predator can therefore receive a positive feeding gain from a species already recorded as extinct. The default exponent is two. [Julia Hill exponent validation](../../upstream/EcologicalNetworksDynamics.jl/src/components/hill_exponent.jl) · [Feeding equations](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/inputs/functional_response.jl)
+Julia v0.3.2 accepts a Hill exponent of zero. In classic and bioenergetic feeding, the prey term contains `abs(B_prey)^h`. At zero biomass and zero exponent it evaluates to one. A predator can therefore receive a positive feeding gain from a species already recorded as extinct. The default exponent is two. [Julia Hill exponent validation](../../upstream/EcologicalNetworksDynamics.jl/src/components/hill_exponent.jl) · [Feeding equations](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/inputs/functional_response.jl)
 
 In this pinned Julia run, species 1 is the sole prey and starts extinct. The consumer starts at one. With no handling time, metabolic losses or mortality, its only possible source of biomass gain is feeding.
 
@@ -89,4 +65,29 @@ end
 
 Repeating the zero-exponent classic run with `reltol=1e-9, abstol=1e-12` returned `Unstable` with only the initial observation. The initial rates show that the positive intake arises in the feeding equation itself. A bioenergetic check with efficiency 1, maximum consumption 4, half-saturation density 0.5, species metabolic rates (0, 1) and zero mortality also gave consumer biomass 2.718284 at time 1 for `h = 0`, compared with 0.367880 for `h = 1` at default solver tolerances.
 
-Julia computes the feeding derivatives before resetting extinct species' state entries. The R contract holds extinct species at zero for the rest of the run. Keeping the positive feeding term while clamping the prey would let the consumer grow without a biomass source. The proposed R rule gives every feeding link to a recorded extinct prey zero contribution to intake and the shared feeding denominator. Original species indices, the model's structural web and the preferences assigned to surviving prey would be preserved. A conservative alternative is to report the unsupported zero-exponent combination when a prey goes extinct. The accepted downward-crossing rule applies under either choice. [Julia derivative assembly](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/dudt.jl) · [Julia integration and extinction handling](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/simulate.jl)
+Julia computes the feeding derivatives before resetting extinct species' state entries. The R contract holds extinct species at zero for the rest of the run. Keeping the positive feeding term while clamping the prey would let the consumer grow without a biomass source. [Julia derivative assembly](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/dudt.jl) · [Julia integration and extinction handling](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/model/simulate.jl)
+
+## Proposed implementation
+
+The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
+
+## Reading the porting map
+
+The [porting map](porting-map.tsv) gives the implementation order, prerequisites, acceptance criteria and test paths. For an R-specific choice, its Julia columns identify the reference behaviour and its R criterion states the intended difference. The [contributor workflow](../../CONTRIBUTING.md#choosing-and-handing-off-work) describes how to select, verify and hand off a task.
+
+The [public API coverage audit](public-api-coverage.md) connects exact upstream names to task IDs, records how the R interface differs and gives reference outcomes for every combination of growth, feeding, temperature and full layer subsets in the fixture.
+
+The first assignment builds a [named two-species food web](first-task.md) through both composition forms. The [second assignment](default-laws.md) resolves its default growth and feeding laws. Run `Rscript dev/porting/next-task.R` to find the current assignment.
+
+## Decisions still open
+
+Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
+
+- For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
+- Should `without` exclusions persist across additions to a specification and still permit an explicit provider? [Component resolution](../design/r-api-proposal.md#how-components-resolve)
+- Should diversity measures applied to mixed species–nutrient solutions count species alone? [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
+- Should effective Shannon diversity be zero for an empty retained community? Julia's calculation returns one. [Community measures](../design/simulation-and-analysis.md#measuring-the-community)
+- Should v1 expose third-party component, resolver hook or property registration? Julia exports `@expose_data` and accepts hooks on `add!`. The R design currently describes built-in components. [Framework inventory](coverage-framework.tsv)
+- Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
+
+Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.
