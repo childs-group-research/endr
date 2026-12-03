@@ -33,6 +33,16 @@
 #'   or `"refuge"`), followed by `topology` or `value` as appropriate.
 #'   The standalone functional form defaults to `value = "default"`.
 #'   An unnamed leading model specification appends the component.
+#' @param n_links A nonnegative whole number of directed links to draw at
+#'   build time. Omit `topology` entirely when supplying a random target.
+#'   Use exactly one of `n_links` and `connectance`.
+#' @param connectance A fraction between zero and one of the eligible links
+#'   to draw. Directed draws use the rounded number of directed links.
+#'   Symmetric draws round the number of unordered pairs and add both arrows.
+#' @param symmetric One logical value for a random draw. The default is
+#'   `TRUE` for competition and interference, and `FALSE` for facilitation
+#'   and refuge. Directed draws work with any eligibility mask. Symmetric
+#'   draws currently require reciprocal eligibility and an even link count.
 #' @param intensity One finite nonnegative scalar or a matching intensity
 #'   blueprint. The intensity multiplies the summed biomass of the actors
 #'   targeting each recipient.
@@ -46,41 +56,44 @@
 #' layer <- refuge_layer(list(eelgrass = "kelp"), intensity = 0.25)
 #' model <- build_model(default_model(web, layer))
 #' has_component(model, "refuge_layer")
+#' sampled <- build_model(default_model(web, competition_layer(n_links = 2)), seed = 41)
+#' sum(layer_links(sampled, "competition"))
 #' @name nontrophic_layer_components
 NULL
 
 #' @rdname nontrophic_layer_components
 #' @export
-competition_layer <- function(..., intensity = 1, functional_form = "default") {
-  component_call(function(topology) layer_composite_recipe(
-    "competition", topology, intensity, functional_form), list(...))
+competition_layer <- function(..., n_links = NULL, connectance = NULL, symmetric = NULL,
+                              intensity = 1, functional_form = "default") {
+  layer_composite_call("competition", list(...), n_links, connectance, symmetric, intensity, functional_form)
 }
 
 #' @rdname nontrophic_layer_components
 #' @export
-facilitation_layer <- function(..., intensity = 1, functional_form = "default") {
-  component_call(function(topology) layer_composite_recipe(
-    "facilitation", topology, intensity, functional_form), list(...))
+facilitation_layer <- function(..., n_links = NULL, connectance = NULL, symmetric = NULL,
+                               intensity = 1, functional_form = "default") {
+  layer_composite_call("facilitation", list(...), n_links, connectance, symmetric, intensity, functional_form)
 }
 
 #' @rdname nontrophic_layer_components
 #' @export
-interference_layer <- function(..., intensity = 1) {
-  component_call(function(topology) layer_composite_recipe(
-    "interference", topology, intensity), list(...))
+interference_layer <- function(..., n_links = NULL, connectance = NULL, symmetric = NULL, intensity = 1) {
+  layer_composite_call("interference", list(...), n_links, connectance, symmetric, intensity)
 }
 
 #' @rdname nontrophic_layer_components
 #' @export
-refuge_layer <- function(..., intensity = 1, functional_form = "default") {
-  component_call(function(topology) layer_composite_recipe(
-    "refuge", topology, intensity, functional_form), list(...))
+refuge_layer <- function(..., n_links = NULL, connectance = NULL, symmetric = NULL,
+                         intensity = 1, functional_form = "default") {
+  layer_composite_call("refuge", list(...), n_links, connectance, symmetric, intensity, functional_form)
 }
 
 #' @rdname nontrophic_layer_components
 #' @export
-layer_topology <- function(...) {
-  component_call(layer_topology_recipe, list(...))
+layer_topology <- function(..., n_links = NULL, connectance = NULL, symmetric = NULL) {
+  component_call(function(layer, topology = NULL) {
+    choose_layer_topology(layer, topology, missing(topology), n_links, connectance, symmetric)
+  }, list(...))
 }
 
 #' @rdname nontrophic_layer_components
@@ -159,6 +172,46 @@ check_layer_name <- function(layer) {
   }
 }
 
+layer_composite_call <- function(layer, inputs, n_links, connectance, symmetric, intensity,
+                                 functional_form = NULL) {
+  component_call(function(topology = NULL) {
+    child <- choose_layer_topology(layer, topology, missing(topology), n_links, connectance,
+                                   symmetric, embedded = TRUE)
+    layer_composite_recipe(layer, child, intensity, functional_form)
+  }, inputs)
+}
+
+choose_layer_topology <- function(layer, topology, omitted, n_links, connectance, symmetric,
+                                  embedded = FALSE) {
+  check_layer_name(layer)
+  id <- paste0(layer, "_topology")
+  if (!omitted) {
+    if (!is.null(n_links) || !is.null(connectance) || !is.null(symmetric)) {
+      end_abort("Omit topology when supplying random layer options.", id = id)
+    }
+    if (embedded && (is.null(topology) || inherits(topology, "end_blueprint"))) return(topology)
+    return(layer_topology_recipe(layer, topology))
+  }
+  if (is.null(n_links) == is.null(connectance)) {
+    end_abort("Supply a topology or exactly one of n_links and connectance.", id = id)
+  }
+  if (is.null(symmetric)) {
+    symmetric <- layer %in% c("competition", "interference")
+  } else {
+    symmetric <- with_layer_topology_diagnostics(web_flag(symmetric, "symmetric"), id)
+  }
+  if (!is.null(n_links)) {
+    variant <- "n_links"
+    target <- with_layer_topology_diagnostics(web_scalar(n_links, variant, whole = TRUE), id)
+    if (symmetric && target %% 2L != 0L) end_abort("A symmetric draw needs an even n_links.", id = id)
+  } else {
+    variant <- "connectance"
+    target <- with_layer_topology_diagnostics(web_scalar(connectance, variant), id)
+    if (target > 1) end_abort("Layer connectance must lie between zero and one.", id = id)
+  }
+  new_blueprint(id, variant, list(target = target, symmetric = symmetric))
+}
+
 layer_composite_recipe <- function(layer, topology, intensity, functional_form = NULL) {
   id <- paste0(layer, "_layer")
   children <- list(topology = topology, intensity = intensity)
@@ -170,7 +223,7 @@ layer_composite_recipe <- function(layer, topology, intensity, functional_form =
       expected <- paste(layer, field, sep = "_")
       if (child$id != expected) end_abort(sprintf("Expected %s in %s.", expected, id), id = id)
     } else {
-      make <- switch(field, topology = layer_topology_recipe, intensity = layer_intensity_recipe,
+      make <- switch(field, intensity = layer_intensity_recipe,
                      functional_form = layer_functional_form_recipe)
       children[[field]] <- make(layer, child)
     }
@@ -179,7 +232,6 @@ layer_composite_recipe <- function(layer, topology, intensity, functional_form =
 }
 
 layer_topology_recipe <- function(layer, topology) {
-  check_layer_name(layer)
   id <- paste0(layer, "_topology")
   if (is.data.frame(topology)) {
     if (sum(names(topology) %in% "from") != 1L || sum(names(topology) %in% "to") != 1L) {

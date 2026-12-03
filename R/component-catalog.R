@@ -80,7 +80,7 @@ component_catalog <- function(id = NULL) {
   }
   add("producers_competition", c("scalar", "matrix", "edges", "diagonal"), "food_web")
   for (layer in layer_names) {
-    add(paste0(layer, "_topology"), c("matrix", "edges"), "food_web")
+    add(paste0(layer, "_topology"), c("matrix", "edges", "n_links", "connectance"), "food_web")
     add(paste0(layer, "_intensity"), "scalar")
     if (layer != "interference") add(paste0(layer, "_functional_form"), c("default", "function"))
   }

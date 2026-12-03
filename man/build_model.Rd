@@ -23,6 +23,8 @@ An explicit \code{\link[=species]{species()}} declaration fixes the order on bot
 Otherwise matrix input supplies the row order and edge input uses
 first-encounter order or one-based integer positions.
 A specification may also be empty or contain only species.
+Random draws use the food web first, followed by competition, facilitation,
+interference and refuge, regardless of declaration order.
 }
 \seealso{
 \code{\link[=has_component]{has_component()}}, \code{\link[=check_model]{check_model()}}

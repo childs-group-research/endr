@@ -31,6 +31,7 @@ realise_layer_topology <- function(bp, path, adjacency, layer) {
     end_abort(sprintf("%s requires a food web.", bp$id), "end_missing_component",
               id = bp$id, missing = "food_web", path = path)
   }
+  if (is_random_layer_topology(bp)) return(draw_layer_topology(bp, path, adjacency, layer))
   links <- with_layer_topology_diagnostics(materialise_web(bp, rownames(adjacency), path), bp$id)
   pairs <- Matrix::which(links, arr.ind = TRUE)
   if (!nrow(pairs)) return(links)

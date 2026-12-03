@@ -11,15 +11,42 @@
 \alias{layer_functional_form}
 \title{Specify non-trophic interactions}
 \usage{
-competition_layer(..., intensity = 1, functional_form = "default")
+competition_layer(
+  ...,
+  n_links = NULL,
+  connectance = NULL,
+  symmetric = NULL,
+  intensity = 1,
+  functional_form = "default"
+)
 
-facilitation_layer(..., intensity = 1, functional_form = "default")
+facilitation_layer(
+  ...,
+  n_links = NULL,
+  connectance = NULL,
+  symmetric = NULL,
+  intensity = 1,
+  functional_form = "default"
+)
 
-interference_layer(..., intensity = 1)
+interference_layer(
+  ...,
+  n_links = NULL,
+  connectance = NULL,
+  symmetric = NULL,
+  intensity = 1
+)
 
-refuge_layer(..., intensity = 1, functional_form = "default")
+refuge_layer(
+  ...,
+  n_links = NULL,
+  connectance = NULL,
+  symmetric = NULL,
+  intensity = 1,
+  functional_form = "default"
+)
 
-layer_topology(...)
+layer_topology(..., n_links = NULL, connectance = NULL, symmetric = NULL)
 
 layer_intensity(...)
 
@@ -33,6 +60,19 @@ supply the layer name (\code{"competition"}, \code{"facilitation"}, \code{"inter
 or \code{"refuge"}), followed by \code{topology} or \code{value} as appropriate.
 The standalone functional form defaults to \code{value = "default"}.
 An unnamed leading model specification appends the component.}
+
+\item{n_links}{A nonnegative whole number of directed links to draw at
+build time. Omit \code{topology} entirely when supplying a random target.
+Use exactly one of \code{n_links} and \code{connectance}.}
+
+\item{connectance}{A fraction between zero and one of the eligible links
+to draw. Directed draws use the rounded number of directed links.
+Symmetric draws round the number of unordered pairs and add both arrows.}
+
+\item{symmetric}{One logical value for a random draw. The default is
+\code{TRUE} for competition and interference, and \code{FALSE} for facilitation
+and refuge. Directed draws work with any eligibility mask. Symmetric
+draws currently require reciprocal eligibility and an even link count.}
 
 \item{intensity}{One finite nonnegative scalar or a matching intensity
 blueprint. The intensity multiplies the summed biomass of the actors
@@ -79,4 +119,6 @@ web <- food_web(list(snail = "kelp", urchin = c("kelp", "eelgrass")))
 layer <- refuge_layer(list(eelgrass = "kelp"), intensity = 0.25)
 model <- build_model(default_model(web, layer))
 has_component(model, "refuge_layer")
+sampled <- build_model(default_model(web, competition_layer(n_links = 2)), seed = 41)
+sum(layer_links(sampled, "competition"))
 }

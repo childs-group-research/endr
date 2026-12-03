@@ -1,5 +1,6 @@
 # endr 0.0.0.9000
 
+* Draw non-trophic links by count or connectance. A build seed reproduces the food web and its layers together. Use `model_recipe()` to reuse the realised links in another model.
 * Simulate interference between consumers and refuge protection of prey with classic feeding. A zero attack rate stays zero under custom refuge functions for every input format, including sparse matrices that explicitly store zeros.
 * Simulate facilitation of producer growth and competition for space, separately or together. Each layer accepts its default effect or a custom scalar function.
 * Bundle layers with `nontrophic_layers()`. Compare the possible and realised links for each layer with `potential_links()` and `layer_links()`. Rows are actors and columns are recipients.

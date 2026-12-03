@@ -9,8 +9,9 @@ model_recipe(model, freeze_random = TRUE)
 \arguments{
 \item{model}{A built model.}
 
-\item{freeze_random}{One logical value. By default keep sampled topologies
-fixed on replay. Set to \code{FALSE} to recover the original declarations.}
+\item{freeze_random}{One logical value. By default keep the realised food
+web and layer topologies fixed on replay, including topologies embedded
+inside a full layer. Set to \code{FALSE} to recover the original declarations.}
 }
 \value{
 An \code{end_spec} retaining the original assembly policy and explicit

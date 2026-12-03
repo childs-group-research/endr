@@ -33,8 +33,9 @@ replace_component <- function(spec, blueprint) {
 #' Recover the specification of a built model
 #'
 #' @param model A built model.
-#' @param freeze_random One logical value. By default keep sampled topologies
-#'   fixed on replay. Set to `FALSE` to recover the original declarations.
+#' @param freeze_random One logical value. By default keep the realised food
+#'   web and layer topologies fixed on replay, including topologies embedded
+#'   inside a full layer. Set to `FALSE` to recover the original declarations.
 #' @return An `end_spec` retaining the original assembly policy and explicit
 #'   choices. Use [replace_component()] or [add_components()] to branch it.
 #' @export
@@ -45,10 +46,19 @@ model_recipe <- function(model, freeze_random = TRUE) {
     end_abort("freeze_random must be TRUE or FALSE.")
   }
   spec <- model[["recipe"]]
-  if (freeze_random && isTRUE(model[["sampled_food_web"]])) {
-    sampled <- vapply(spec$roots, is_random_web, logical(1))
-    spec$roots[sampled] <- list(food_web(model$trophic$matrix))
+  if (!freeze_random) return(spec)
+  freeze <- function(bp) {
+    if (is_random_web(bp)) return(food_web(model$trophic$matrix))
+    if (is_random_layer_topology(bp)) {
+      layer <- sub("_topology$", "", bp$id)
+      return(layer_topology(layer, layer_links(model, layer)))
+    }
+    if (bp$id %in% layer_ids && !is.null(bp$value$topology)) {
+      bp$value$topology <- freeze(bp$value$topology)
+    }
+    bp
   }
+  spec$roots <- lapply(spec$roots, freeze)
   spec
 }
 

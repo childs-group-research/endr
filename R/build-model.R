@@ -5,6 +5,8 @@
 #' Otherwise matrix input supplies the row order and edge input uses
 #' first-encounter order or one-based integer positions.
 #' A specification may also be empty or contain only species.
+#' Random draws use the food web first, followed by competition, facilitation,
+#' interference and refuge, regardless of declaration order.
 #'
 #' @param spec A specification from [model_spec()] or [default_model()].
 #' @param seed An optional integer seed for sampling a random topology.
@@ -25,15 +27,21 @@ build_model <- function(spec, seed = NULL) {
   }
 
   records <- collect_recipes(spec$roots)
-  web_entries <- Filter(function(entry) entry$blueprint$id == "food_web", records$entries)
+  random_entries <- Filter(function(entry) {
+    bp <- entry$blueprint
+    is_random_web(bp) || is_random_layer_topology(bp)
+  }, records$entries)
   sampled_web <- NULL
-  if (any(vapply(web_entries, function(entry) is_random_web(entry$blueprint), logical(1)))) {
-    # Compare requests before drawing so equivalent paths share one sample
-    # and conflicting requests consume no random numbers.
-    validate_declarations(web_entries, NULL)
+  if (length(random_entries)) {
+    # Include every declaration of each sampled component, even an explicit
+    # matrix that conflicts with a random request for the same topology.
+    ids <- unique(vapply(random_entries, function(entry) entry$blueprint$id, character(1)))
+    validate_declarations(Filter(function(entry) entry$blueprint$id %in% ids, records$entries), NULL)
     if (!is.null(seed)) withr::local_seed(as.integer(seed))
-    draw <- sample_random_web(records$recipes$food_web, records$paths$food_web[1L])
-    sampled_web <- food_web_recipe(draw)
+    if ("food_web" %in% ids) {
+      draw <- sample_random_web(records$recipes$food_web, records$paths$food_web[1L])
+      sampled_web <- food_web_recipe(draw)
+    }
   }
   layout <- resolve_structure(records, sampled_web)
   if (spec$policy == "default" && is.null(layout$web)) {
@@ -49,6 +57,10 @@ build_model <- function(spec, seed = NULL) {
 
 is_random_web <- function(bp) {
   bp$id == "food_web" && bp$variant %in% c("niche", "cascade")
+}
+
+is_random_layer_topology <- function(bp) {
+  bp$variant %in% c("n_links", "connectance") && bp$id %in% paste0(layer_names, "_topology")
 }
 
 #' Check for a component
