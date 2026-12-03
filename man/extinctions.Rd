@@ -15,7 +15,8 @@ species removed at or before this time. The default returns the full log.}
 \value{
 A data frame sorted by time, then original species index. Columns are
 \code{index} (one-based integer), \code{species} (label), \code{time} and \code{cause}
-(\code{"initial"} or \code{"threshold"}). A run with no removals has zero rows.
+(\code{"initial"}, \code{"threshold"} or \code{"intervention"}). A run with no
+removals has zero rows.
 }
 \description{
 Extract species extinctions through a given date

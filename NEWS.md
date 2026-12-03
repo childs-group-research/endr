@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* Schedule harvests, nutrient pulses and other state changes with `state_event()`. Saved observations include all updates at that time, and `extinctions()` identifies species removed by an intervention.
+
 * Simulations now remove species at their first downward threshold crossing. Set per-species thresholds with `extinction_control()` and inspect removal times with `extinctions()`. An extinct prey contributes zero to consumption and handling, including at Hill exponent zero.
 
 * Symmetric layer draws use only pairs eligible in both directions. For facilitation and refuge, one-way links remain available in directed draws.

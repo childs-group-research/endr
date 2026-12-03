@@ -11,7 +11,8 @@ simulate_model(
   ...,
   nutrients = NULL,
   solver = solver_control(),
-  extinction = extinction_control()
+  extinction = extinction_control(),
+  events = list()
 )
 }
 \arguments{
@@ -33,6 +34,10 @@ with logistic growth use \code{NULL} even if nutrient nodes were declared.}
 
 \item{extinction}{Controls from \code{\link[=extinction_control]{extinction_control()}}. Use \code{NULL} to
 disable threshold detection. Species initially at zero stay extinct.}
+
+\item{events}{A list of \code{\link[=state_event]{state_event()}} updates. At a shared time, the
+solver applies continuous extinctions first and updates in list order.
+Saved observations show the resulting state.}
 }
 \value{
 An \code{end_solution} with saved \code{time}, \code{status} and \code{solver}.

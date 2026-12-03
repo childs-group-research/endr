@@ -58,6 +58,9 @@ solve_segment <- function(plan, initial, times, solver, live, threshold) {
   args <- c(list(y = initial, times = times, func = rhs, parms = plan,
                  method = controls$method, rtol = controls$rtol, atol = controls$atol),
             controls$options)
+  # LSODAR normally interpolates back to the last output after stepping
+  # beyond it. The pre-intervention model is valid only through this boundary.
+  if (controls$method == "lsodar") args$tcrit <- times[length(times)]
   if (length(active)) {
     start_gap <- initial[active] - threshold[active]
     start_slope <- rates(times[1L], initial)[active]

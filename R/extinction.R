@@ -36,7 +36,8 @@ extinction_control <- function(threshold = 1e-12, verbose = FALSE) {
 #'   species removed at or before this time. The default returns the full log.
 #' @return A data frame sorted by time, then original species index. Columns are
 #'   `index` (one-based integer), `species` (label), `time` and `cause`
-#'   (`"initial"` or `"threshold"`). A run with no removals has zero rows.
+#'   (`"initial"`, `"threshold"` or `"intervention"`). A run with no
+#'   removals has zero rows.
 #' @examples
 #' model <- default_model(species("alga"), food_web(matrix(0, 1, 1)),
 #'                        growth_rate(0), metabolism(0), mortality(1))
@@ -66,59 +67,79 @@ extinction_log <- function(labels, dates, causes) {
              cause = causes[indices], row.names = NULL, stringsAsFactors = FALSE)
 }
 
-integrate_extinctions <- function(plan, state, times, solver, control) {
+integrate_states <- function(model, state, times, solver, control, events) {
+  plan <- model[["plan"]]
   species <- plan$labels
+  positions <- seq_along(species)
+  schedule <- prepare_state_events(events, times)
+  next_event <- 1L
   threshold <- NULL
   if (!is.null(control)) {
     control <- extinction_control(control$threshold, control$verbose)
     threshold <- align_initial_state(control$threshold, species, "species thresholds")
   }
-  initial_threshold <- if (is.null(threshold)) 0 else threshold
-  live <- state[seq_along(species)] > initial_threshold
+  removal_limit <- if (is.null(threshold)) 0 else threshold
+  live <- rep(TRUE, length(species))
   dates <- rep(NA_real_, length(species))
   causes <- rep(NA_character_, length(species))
-  record <- function(indices, time, cause) {
-    dates[indices] <<- time
+  remove_species <- function(indices, cause) {
+    state[indices] <<- 0
+    live[indices] <<- FALSE
+    dates[indices] <<- current
     causes[indices] <<- cause
-    if (isTRUE(control$verbose)) {
-      message(sprintf("Extinction at time %s (%s): %s", format(time, digits = 12L), cause,
-                      paste(species[indices], collapse = ", ")))
-    }
   }
   current <- times[1L]
-  removed <- which(!live)
-  if (length(removed)) {
-    state[removed] <- 0
-    record(removed, current, "initial")
-  }
+  end <- times[length(times)]
+  removed <- which(state[positions] <= removal_limit)
+  cause <- "initial"
   states <- matrix(NA_real_, nrow = length(times), ncol = length(state),
                    dimnames = list(NULL, names(state)))
-  states[1L, ] <- state
-  next_row <- 2L
-  while (next_row <= length(times)) {
-    requested <- c(current, times[seq.int(next_row, length(times))])
+
+  repeat {
+    # The state brought to this boundary is continuous. All removals and
+    # callbacks here precede an observation at this exact date.
+    if (length(removed)) remove_species(removed, cause)
+    while (next_event <= nrow(schedule) && schedule$time[next_event] == current) {
+      event <- events[[schedule$event[next_event]]]
+      state <- apply_state_event(event, current, state, model)
+      biomass <- state[positions]
+      revived <- which(!live & biomass > 0)
+      if (length(revived)) {
+        end_abort(sprintf("An intervention at time %s cannot revive extinct species %s.",
+                          current, paste(species[revived], collapse = ", ")),
+                  time = current, species = species[revived])
+      }
+      removals <- which(live & biomass <= removal_limit)
+      if (length(removals)) remove_species(removals, "intervention")
+      next_event <- next_event + 1L
+    }
+    if (isTRUE(control$verbose)) {
+      at_time <- which(dates == current)
+      if (length(at_time)) {
+        message(sprintf("Extinction at time %s: %s", format(current, digits = 12L),
+                        paste(species[at_time], collapse = ", ")))
+      }
+    }
+    row <- match(current, times)
+    if (!is.na(row)) states[row, ] <- state
+    if (current == end) break
+
+    boundary <- if (next_event <= nrow(schedule)) schedule$time[next_event] else end
+    requested <- c(current, times[times > current & times < boundary], boundary)
     segment <- solve_segment(plan, state, requested, solver, live, threshold)
     last <- length(segment$time)
     reached <- segment$time[last]
     removed <- segment$extinct
-    if (reached <= current || (!length(removed) && reached < times[length(times)])) {
-      reason <- "The solver stopped without advancing to a new extinction or the end of the run."
+    if (reached <= current || reached > boundary || (!length(removed) && reached != boundary)) {
+      reason <- "The solver stopped without advancing to a new extinction or the segment boundary."
       end_abort(reason, "end_solver_error", engine = solver$engine, method = solver$method,
                 last_time = current, backend_message = reason)
     }
-    if (length(removed)) {
-      live[removed] <- FALSE
-      segment$states[last, removed] <- 0
-      record(removed, reached, "threshold")
-    }
-    # Save only requested observations, after applying a removal at the same
-    # time. An intervening root supplies a restart state without adding a row.
-    rows <- match(segment$time, times)
-    save <- !is.na(rows)
-    states[rows[save], ] <- segment$states[save, , drop = FALSE]
+    interior <- which(segment$time > current & segment$time < reached)
+    states[match(segment$time[interior], times), ] <- segment$states[interior, , drop = FALSE]
     current <- reached
     state <- stats::setNames(as.numeric(segment$states[last, ]), colnames(states))
-    next_row <- findInterval(current, times) + 1L
+    cause <- "threshold"
   }
   list(states = states, log = extinction_log(species, dates, causes))
 }
