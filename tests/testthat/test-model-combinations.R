@@ -2,11 +2,23 @@ combination_cases <- utils::read.delim(test_path("fixtures", "model-combinations
                                       na.strings = "-")
 combination_initial <- c(snail = 0.12, alga = 0.54, limpet = 0.18, kelp = 0.7)
 
+combination_edges <- list(competition = list(kelp = "alga"), facilitation = list(limpet = "alga"),
+                          interference = list(snail = "limpet"), refuge = list(kelp = "alga"))
+
+combination_layers <- function(case) {
+  if (case$layers == "none") character() else strsplit(case$layers, "+", fixed = TRUE)[[1L]]
+}
+
 combination_spec <- function(case) {
   web <- species(names(combination_initial)) +
     food_web(list(snail = "alga", limpet = c("alga", "kelp")))
   warm <- !is.na(case$temperature_K)
   if (warm) web <- web + temperature(case$temperature_K)
+  active <- combination_layers(case)
+  if (length(active)) {
+    settings <- lapply(combination_edges[active], function(edge) list(topology = edge, intensity = 0.5))
+    web <- web + do.call(nontrophic_layers, settings)
+  }
   growth <- switch(case$growth_request, logistic = logistic_growth(), nutrient = nutrient_intake(2))
   feeding <- switch(case$feeding_request, bioenergetic = bioenergetic_response(),
                     classic = classic_response(), linear = linear_response() + efficiency("miele2019"))
@@ -27,6 +39,17 @@ expect_combination_run <- function(case) {
   expect_identical(providers$id[providers$family == "producer_growth"], growth_id, info = label)
   expect_identical(providers$id[providers$family == "functional_response"],
                    paste0(case$resolved_feeding, "_response"), info = label)
+  active <- combination_layers(case)
+  installed <- providers$id[providers$family == "nontrophic_layer"]
+  expect_setequal(sub("_layer$", "", installed), active)
+  for (layer in active) {
+    edge <- combination_edges[[layer]]
+    species_names <- names(combination_initial)
+    links <- matrix(FALSE, 4L, 4L, dimnames = list(species_names, species_names))
+    links[names(edge), edge[[1L]]] <- TRUE
+    expect_identical(as.matrix(layer_links(model, layer)), links, info = label)
+    expect_identical(model_property(model, paste0(layer, ".intensity")), 0.5, info = label)
+  }
   nutrients <- if (case$resolved_growth == "nutrient") c(n1 = 0.8, n2 = 1.2)
   state <- c(combination_initial, nutrients)
   fixture_names <- c(names(combination_initial), if (length(nutrients)) c("nutrient_1", "nutrient_2"))
@@ -48,6 +71,7 @@ expect_combination_run <- function(case) {
     expect_true(all(abs(values[2L, ] - terminal) <= 1e-8 + 1e-6 * abs(terminal)), info = info)
     expect_identical(nrow(extinctions(run)), 0L, info = info)
   }
+  invisible(rates)
 }
 
 expect_base_pair <- function(growth, feeding) {
@@ -96,6 +120,23 @@ test_that("temperature permits all explicit manual pairs and guards the default 
       expect_identical(case$outcome, "temperature-guard")
       err <- expect_error(build_model(combination_spec(case)), class = "end_component_conflict")
       expect_identical(err$id, c("temperature", paste0(case$feeding_request, "_response")))
+    }
+  }
+})
+
+test_that("all full-layer subsets reproduce their directed effects on logistic-classic runs", {
+  rows <- subset(combination_cases, growth_request == "logistic" & feeding_request == "classic" &
+                   construction %in% c("manual", "default"))
+  groups <- split(rows, paste(rows$construction, rows$temperature_K))
+  expect_length(groups, 4L)
+  for (group in groups) {
+    expect_equal(nrow(group), 16L)
+    expect_equal(length(unique(group$layers)), 16L)
+    control <- expect_combination_run(group[group$layers == "none", ])
+    layered <- group[group$layers != "none", ]
+    for (i in seq_len(nrow(layered))) {
+      rates <- expect_combination_run(layered[i, ])
+      expect_true(any(abs(rates - control) > 1e-12), info = layered$layers[i])
     }
   }
 })
