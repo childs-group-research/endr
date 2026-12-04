@@ -91,6 +91,12 @@ For example, `default_model(web, without = "mortality")` builds an inspectable m
 
 Julia v0.3.2 checks the inferred return type for a call with two floating-point arguments during component validation. In R the existing declaration check handles ordinary functions, and each evaluation must give one finite number. [Julia functional-form check](../../upstream/EcologicalNetworksDynamics.jl/src/components/nontrophic_layers/nontrophic_components_utils.jl) · [R layer effects](../design/interaction-layers.md#constructors)
 
+## Third-party registration in v1
+
+**Accepted 4 December 2026 (`developer-extension-surface`).** In v1 the endr package owns component IDs, default selection, dependency hooks and model property paths. Registration is internal. Other R packages can return bundles of built-in components, supply custom effects through the layer constructors, and compute new measures with the public model and solution accessors. [Public API](../design/r-api-proposal.md#building-on-endr) · [R regression tests](../../tests/testthat/test-developer-extension-surface.R)
+
+Julia v0.3.2 exports `@expose_data` to declare properties and accepts user-supplied defaults and dependency hooks on `add!`. These authoring interfaces are outside the R v1 port. Built-in hooks such as the body mass supplied for allometric rates are part of the port. [Julia property declaration](../../upstream/EcologicalNetworksDynamics.jl/src/expose_data.jl) · [Julia component addition](../../upstream/EcologicalNetworksDynamics.jl/src/Framework/add.jl)
+
 ## Proposed implementation
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
@@ -108,7 +114,6 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
 
 - For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
-- Should v1 expose third-party component, resolver hook or property registration? Julia exports `@expose_data` and accepts hooks on `add!`. The R design currently describes built-in components. [Framework inventory](coverage-framework.tsv)
 - Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
 
 Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.

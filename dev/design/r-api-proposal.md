@@ -133,6 +133,10 @@ m_manual <- build_model(manual)
 check_model(m_manual)
 ```
 
+## Building on endr
+
+In v1, component registration, dependency hooks, default selection and model property registration are internal to endr. Package authors can compose the built-in recipes, supply a function to a supported layer, and define their own analyses using the public accessors. For example, a package can export `producer_traits <- function(r, K) growth_rate(r) + carrying_capacity(K)`. With endr's constructors imported, `default_model(web) + producer_traits(0.5, 2)` uses that package's parameter choices. [Decision and Julia comparison](../porting/decisions.md#third-party-registration-in-v1)
+
 ## Inspecting and revising a model
 
 ```r

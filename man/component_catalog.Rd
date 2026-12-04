@@ -23,6 +23,12 @@ providers needed to calculate a preset. An implication can supply a missing
 provider when the input contains enough structural information. An embedded
 child is a recipe owned by a composite.
 }
+\details{
+In v1, component registration, dependency hooks and model property
+registration are internal to endr. Package authors can return bundles of
+built-in recipes, provide custom layer effects and use \code{\link[=model_property]{model_property()}}
+or \code{\link[=biomass_matrix]{biomass_matrix()}} to implement their own analyses.
+}
 \examples{
 component_catalog("growth_rate")
 component_catalog("functional_response")

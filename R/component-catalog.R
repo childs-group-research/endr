@@ -6,6 +6,11 @@
 #' provider when the input contains enough structural information. An embedded
 #' child is a recipe owned by a composite.
 #'
+#' In v1, component registration, dependency hooks and model property
+#' registration are internal to endr. Package authors can return bundles of
+#' built-in recipes, provide custom layer effects and use [model_property()]
+#' or [biomass_matrix()] to implement their own analyses.
+#'
 #' @param id An exact component or family ID, or `NULL` for the full catalogue.
 #' @return A data frame with one row per supported component and variant.
 #'   `id`, `family`, and `variant` are character columns. `requires`,
