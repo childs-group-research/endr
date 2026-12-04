@@ -100,7 +100,7 @@ resolve_nutrient_nodes <- function(records, properties, without = character()) {
       records$recipes$nutrient_nodes <- nutrient_nodes()
       records$paths$nutrient_nodes <- paste0(records$paths$nutrient_intake, ".nodes")
       records$origins$nutrient_nodes <- ifelse(records$origins$nutrient_intake == "default",
-                                               "default", "embedded")
+                                               "default", "implied")
     }
   }
   index <- records$recipes[["nutrient_nodes"]]

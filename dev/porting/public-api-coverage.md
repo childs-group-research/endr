@@ -79,7 +79,7 @@ The fixture crosses each construction path and law choice with temperature absen
 
 The 4 December 2026 review matched the 120 exported bindings against a fresh census of Julia v0.3.2 and compared the component variants, property paths, queries and worked examples with the R interface. It uncovered one additional public contract in the inspection of nutrient models. [Binding index](public-bindings.tsv) · [R inspection contract](../design/r-api-proposal.md#inspecting-and-revising-a-model)
 
-For an explicitly declared `b <- nutrient_intake()`, `blueprint_children(b)` identifies the automatic nutrient nodes as implied. The catalogue currently omits `nutrient_nodes` from `component_catalog("nutrient_intake")$can_imply[[1]]`. After `build_model(default_model(food_web(list(grazer = "alga")), b))`, `components()` reports the origin of `roots[2].nodes` as embedded, the same origin as when the caller actually supplies `nutrient_intake(nodes = nutrient_nodes(1))`. Both models correctly produce one nutrient for this one-producer web. The open `nutrient-node-provenance` task covers this distinction. [Porting map](porting-map.tsv)
+`component_catalog("nutrient_intake")` lists `nutrient_nodes` under both `can_imply` and `can_embed`. For an explicitly supplied `nutrient_intake()`, both `blueprint_children()` and the built model’s `components()` report the one-nutrient-per-producer fallback as `"implied"`. With two producers this yields two nutrient nodes. Passing `nodes = nutrient_nodes(1)` yields one node with origin `"embedded"`. When another component supplies the nodes, its provider path identifies their source. [R regression tests](../../tests/testthat/test-nutrient-node-provenance.R)
 
 ## Keeping the coverage current
 

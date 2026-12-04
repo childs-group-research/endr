@@ -4,7 +4,8 @@
 #' hooks, such as body mass inferred from trophic levels. Requirements include
 #' providers needed to calculate a preset. An implication can supply a missing
 #' provider when the input contains enough structural information. An embedded
-#' child is a recipe owned by a composite.
+#' child is a recipe owned by a composite. For example, [nutrient_intake()]
+#' can imply one nutrient node per producer or embed a supplied node recipe.
 #'
 #' In v1, component registration, dependency hooks and model property
 #' registration are internal to endr. Package authors can return bundles of
@@ -95,8 +96,9 @@ component_catalog <- function(id = NULL) {
     alternatives <- setdiff(names(law_families)[law_families == component_slots(law)], law)
     if (law %in% layer_ids) alternatives <- layer_incompatible_laws
     if (law %in% layer_incompatible_laws) alternatives <- c(alternatives, "nontrophic_layer")
-    add(law, "composite", component_build_requirements(law), can_embed = children,
-        conflicts = alternatives)
+    implied <- if (law == "nutrient_intake") "nutrient_nodes" else character()
+    add(law, "composite", component_build_requirements(law), can_imply = implied,
+        can_embed = children, conflicts = alternatives)
   }
 
   result <- do.call(rbind, rows)

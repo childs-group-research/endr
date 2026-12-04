@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* `components()` now reports nutrient nodes inferred by an explicitly supplied `nutrient_intake()` as `"implied"`. A node recipe passed through `nodes` is reported as `"embedded"`. The component catalogue lists both capabilities.
+
 * `food_web()` now accepts sparse niche and cascade targets when `reject_if_disconnected = FALSE`. Use `connectance = 0` to keep all species with no feeding links. A single species also permits zero connectance under the default connectivity rule.
 
 * `simulate_model()` now reports an empty or disconnected final network, isolated producers, and consumers with no feeding path to a surviving producer. Use `show_degenerated = FALSE` to silence the message.

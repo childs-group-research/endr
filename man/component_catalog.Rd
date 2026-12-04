@@ -21,7 +21,8 @@ The catalogue includes variants that a default model can supply through
 hooks, such as body mass inferred from trophic levels. Requirements include
 providers needed to calculate a preset. An implication can supply a missing
 provider when the input contains enough structural information. An embedded
-child is a recipe owned by a composite.
+child is a recipe owned by a composite. For example, \code{\link[=nutrient_intake]{nutrient_intake()}}
+can imply one nutrient node per producer or embed a supplied node recipe.
 }
 \details{
 In v1, component registration, dependency hooks and model property
