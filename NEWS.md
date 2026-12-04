@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* `simulate_model()` now reports an empty or disconnected final network, isolated producers, and consumers with no feeding path to a surviving producer. Use `show_degenerated = FALSE` to silence the message.
+
 * Use `blueprint_children()` to inspect which components a recipe embeds, which it can supply automatically, and which fields it leaves for another declaration.
 
 * The vignette “A producer and its grazer” walks through both ways to assemble a model, simulate its trajectory and interpret the species biomasses.

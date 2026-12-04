@@ -23,6 +23,9 @@
 #' @param events A list of [state_event()] updates. At a shared time, the
 #'   solver applies continuous extinctions first and updates in list order.
 #'   Saved observations show the resulting state.
+#' @param show_degenerated A single logical. By default, report an empty or
+#'   disconnected final topology, isolated producers and starving consumers
+#'   in one message. Use [get_topology()] to inspect the final live graph.
 #' @return An `end_solution` with saved `time`, `status` and `solver`.
 #'   Status is `"steady_state"` when the stopping criterion is met, including
 #'   at the final observation, and `"completed"` for other successful runs.
@@ -37,8 +40,12 @@
 #' @export
 simulate_model <- function(model, initial, times, ..., nutrients = NULL,
                            solver = solver_control(), extinction = extinction_control(),
-                           steady_state = NULL, events = list()) {
+                           steady_state = NULL, events = list(), show_degenerated = TRUE) {
   if (...length()) end_abort("Unknown simulation argument. Pass solver settings in solver_control().")
+  if (!is.logical(show_degenerated) || length(show_degenerated) != 1L ||
+      !is.null(dim(show_degenerated)) || is.na(show_degenerated)) {
+    end_abort("Supply TRUE or FALSE for show_degenerated.")
+  }
   if (!is.null(extinction) && !inherits(extinction, "end_extinction_control")) {
     end_abort("Supply extinction_control() or NULL.")
   }
@@ -69,10 +76,15 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
   run <- integrate_states(model, c(biomass, nutrients), times, solver, extinction, steady_state, events)
   species_columns <- seq_along(biomass)
   nutrient_columns <- length(biomass) + seq_along(nutrient_labels)
-  structure(list(time = run$time, status = run$status, solver = solver, model = model,
-                 extinction = extinction, steady_state = steady_state, events = events, extinctions = run$log,
-                 biomass = run$states[, species_columns, drop = FALSE],
-                 nutrients = run$states[, nutrient_columns, drop = FALSE]), class = "end_solution")
+  solution <- structure(
+    list(time = run$time, status = run$status, solver = solver, model = model,
+         extinction = extinction, steady_state = steady_state, events = events, extinctions = run$log,
+         biomass = run$states[, species_columns, drop = FALSE],
+         nutrients = run$states[, nutrient_columns, drop = FALSE]),
+    class = "end_solution"
+  )
+  if (show_degenerated) report_final_topology(solution)
+  solution
 }
 
 align_initial_state <- function(x, labels, compartment) {

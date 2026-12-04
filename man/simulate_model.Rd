@@ -13,7 +13,8 @@ simulate_model(
   solver = solver_control(),
   extinction = extinction_control(),
   steady_state = NULL,
-  events = list()
+  events = list(),
+  show_degenerated = TRUE
 )
 }
 \arguments{
@@ -43,6 +44,10 @@ grid. The default \code{NULL} integrates to the final requested time.}
 \item{events}{A list of \code{\link[=state_event]{state_event()}} updates. At a shared time, the
 solver applies continuous extinctions first and updates in list order.
 Saved observations show the resulting state.}
+
+\item{show_degenerated}{A single logical. By default, report an empty or
+disconnected final topology, isolated producers and starving consumers
+in one message. Use \code{\link[=get_topology]{get_topology()}} to inspect the final live graph.}
 }
 \value{
 An \code{end_solution} with saved \code{time}, \code{status} and \code{solver}.

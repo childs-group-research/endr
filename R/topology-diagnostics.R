@@ -114,3 +114,36 @@ traversal_groups <- function(n, from, to, seeds) {
   }
   groups
 }
+
+report_final_topology <- function(solution) {
+  topology <- get_topology(solution)
+  components <- disconnected_components(topology)
+  if (!length(components)) {
+    message("The final topology is empty.")
+    return(invisible(NULL))
+  }
+
+  details <- character()
+  if (length(components) > 1L) {
+    details <- sprintf("The final topology has %d disconnected components.", length(components))
+    for (i in seq_along(components)) {
+      component <- components[[i]]
+      nodes <- live_nodes(component)$name
+      if (!is.null(component$labels$nutrients)) {
+        nutrients <- live_nodes(component, "nutrients")$name
+        if (length(nutrients)) nodes <- c(nodes, sprintf("%s (nutrient)", nutrients))
+      }
+      details <- c(details, sprintf("Component %d contains %s.", i, paste(nodes, collapse = ", ")))
+    }
+  }
+  isolated <- isolated_producers(topology)$name
+  starving <- starving_consumers(topology)$name
+  if (length(isolated)) {
+    details <- c(details, sprintf("Isolated producers include %s.", paste(isolated, collapse = ", ")))
+  }
+  if (length(starving)) {
+    details <- c(details, sprintf("Starving consumers include %s.", paste(starving, collapse = ", ")))
+  }
+  if (length(details)) message(paste(details, collapse = "\n"))
+  invisible(NULL)
+}

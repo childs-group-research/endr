@@ -70,7 +70,7 @@ test_that("invalid threshold controls are rejected and verbose emits a message p
   }
   for (verbose in c(FALSE, TRUE)) {
     messages <- character()
-    run <- withCallingHandlers(simulate_model(spec, c(0, 1), 0:2,
+    run <- withCallingHandlers(simulate_model(spec, c(0, 1), 0:2, show_degenerated = FALSE,
                                               extinction = extinction_control(0.5, verbose = verbose)),
                                message = function(m) {
                                  messages <<- c(messages, conditionMessage(m))
