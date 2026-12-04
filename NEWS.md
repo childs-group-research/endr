@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* Use `blueprint_children()` to inspect which components a recipe embeds, which it can supply automatically, and which fields it leaves for another declaration.
+
 * The vignette “A producer and its grazer” walks through both ways to assemble a model, simulate its trajectory and interpret the species biomasses.
 
 * Use `default_model(..., without = ids)` to suppress automatic component or family defaults throughout a recipe. You can still supply those components explicitly in the original specification or when extending it.
