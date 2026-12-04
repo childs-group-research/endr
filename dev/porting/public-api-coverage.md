@@ -72,7 +72,8 @@ The fixture crosses each construction path and law choice with temperature absen
 | Community measures | R computes richness, persistence, total biomass and effective Shannon diversity from the species biomass columns of each solution. Julia includes nutrient states in these calculations when the model integrates nutrients. | [`mixed-state-metrics`](decisions.md#community-measures-in-mixed-solutions) |
 | Effective Shannon diversity | R returns zero for an observation when no species exceeds the cutoff. Julia returns one for the empty retained set. | [`empty-diversity`](decisions.md#effective-shannon-diversity-for-an-empty-community) |
 | Component exclusions | R suppresses matching automatic providers throughout the recipe. Explicit providers can be supplied at any stage. | [Exclusion policy](decisions.md#persistent-exclusions-for-automatic-providers) |
-| Open choices with observable consequences | Draw bounds and direct child overrides on raw blueprints are tracked individually. The decision record distinguishes approved departures from proposals. | [Open decision tasks](decisions.md#decisions-still-open) |
+| Sparse random food webs | R applies the S − 1 minimum to both link-count and connectance targets only when a connected web is required. Julia applies the link-count minimum unconditionally. Zero connectance retains all species with no feeding links whenever connectivity allows that outcome. | [`random-web-bounds`](decisions.md#zero-connectance-and-sparse-random-food-webs) |
+| Open choice | Whether to expose direct child overrides on individual raw blueprints remains open. | [Open decision](decisions.md#decisions-still-open) |
 
 ## Keeping the coverage current
 

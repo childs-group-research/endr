@@ -49,12 +49,15 @@ species_recipe <- function(x) {
 #' units. Niche connectance must be below 0.5. Cascade connectance can be at
 #' most `(n_species - 1) / (2 * n_species)`.
 #'
-#' The constrained generators currently support positive targets of at least
-#' `n_species - 1` links, or the equivalent connectance. The build tries up
-#' to `max_iterations` draws (default 100000). Set `reject_cycles = TRUE`
-#' to reject directed cycles and self-links. Set `reject_if_disconnected = FALSE`
-#' to allow disconnected webs. The defaults allow cycles and require
-#' connectivity when treating links as undirected. A generator recipe draws
+#' By default the web must be connected when links are treated as undirected.
+#' This requires a target of at least `n_species - 1` links or the equivalent
+#' connectance. Set `reject_if_disconnected = FALSE` to allow sparser targets.
+#' With `connectance = 0`, every species is retained and there are no links.
+#' A single species satisfies the connectivity requirement at zero.
+#' The niche generator requires a positive count when using `n_links`.
+#' The build tries up to `max_iterations` draws (default 100000). Cycles are
+#' allowed by default. Set `reject_cycles = TRUE` to exclude directed cycles
+#' and self-links. A generator recipe draws
 #' its web in [build_model()]. See [niche_model()] and [cascade_model()] for
 #' one unconstrained draw.
 #'

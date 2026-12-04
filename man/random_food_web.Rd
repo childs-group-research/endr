@@ -14,9 +14,10 @@ cascade_model(...)
 \item{...}{In order, \code{n_species} (a positive whole number),
 \code{connectance = NULL} and \code{n_links = NULL}. Supply exactly one target.
 Target connectance is the target link count divided by \code{n_species^2}.
-Niche connectance must be positive and below one half. Cascade connectance
-ranges from zero to \code{(n_species - 1) / (2 * n_species)}. The link-count
-argument sets the equivalent connectance and uses the same bounds.}
+Zero connectance returns a matrix of \code{FALSE} for either generator.
+Niche connectance must be below one half, and its \code{n_links} argument
+requires a positive count. Cascade connectance can be at most
+\code{(n_species - 1) / (2 * n_species)} and its count can be zero.}
 }
 \value{
 An unlabelled square logical matrix in decreasing rank order. Rows
@@ -26,7 +27,7 @@ are consumers and columns are resources.
 The niche model assigns each consumer a feeding interval on a ranked niche
 axis. The lowest-ranked species has no prey. The cascade model draws links
 independently to lower-ranked species and always produces an acyclic web.
-Both functions use the current R random stream. A single draw can differ
+Sampling uses the current R random stream. A single draw can differ
 from its requested connectance or link count. Use \code{\link[=food_web]{food_web()}} to request
 a tolerance and reject unsuitable draws when building a model.
 }

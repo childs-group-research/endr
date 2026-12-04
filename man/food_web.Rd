@@ -40,12 +40,15 @@ of the target, rounded to a whole number for a link count. Set
 units. Niche connectance must be below 0.5. Cascade connectance can be at
 most \code{(n_species - 1) / (2 * n_species)}.
 
-The constrained generators currently support positive targets of at least
-\code{n_species - 1} links, or the equivalent connectance. The build tries up
-to \code{max_iterations} draws (default 100000). Set \code{reject_cycles = TRUE}
-to reject directed cycles and self-links. Set \code{reject_if_disconnected = FALSE}
-to allow disconnected webs. The defaults allow cycles and require
-connectivity when treating links as undirected. A generator recipe draws
+By default the web must be connected when links are treated as undirected.
+This requires a target of at least \code{n_species - 1} links or the equivalent
+connectance. Set \code{reject_if_disconnected = FALSE} to allow sparser targets.
+With \code{connectance = 0}, every species is retained and there are no links.
+A single species satisfies the connectivity requirement at zero.
+The niche generator requires a positive count when using \code{n_links}.
+The build tries up to \code{max_iterations} draws (default 100000). Cycles are
+allowed by default. Set \code{reject_cycles = TRUE} to exclude directed cycles
+and self-links. A generator recipe draws
 its web in \code{\link[=build_model]{build_model()}}. See \code{\link[=niche_model]{niche_model()}} and \code{\link[=cascade_model]{cascade_model()}} for
 one unconstrained draw.
 }

@@ -30,9 +30,6 @@ random_web_target <- function(model, n_species, connectance, n_links) {
   } else {
     connectance <- web_scalar(connectance, "connectance")
   }
-  if (model == "niche" && connectance == 0) {
-    end_abort("Zero niche connectance awaits the random-web-bounds decision.", id = "food_web")
-  }
   if (model == "niche" && connectance >= 0.5) {
     end_abort("Niche connectance must be less than 0.5.", id = "food_web")
   }
@@ -54,17 +51,9 @@ random_web_recipe <- function(model, n_species, connectance, n_links,
   reject_if_disconnected <- web_flag(reject_if_disconnected, "reject_if_disconnected")
   max_iterations <- web_scalar(max_iterations, "max_iterations", whole = TRUE, minimum = 1L)
 
-  if (target$connectance == 0) {
-    end_abort("Zero connectance for a constrained web awaits the random-web-bounds decision.",
-              id = "food_web")
-  }
-  if (target$connectance < (n - 1) / n^2) {
-    if (reject_if_disconnected) {
-      end_abort(sprintf("A connected web of %d species needs a target of at least %d links.",
-                        n, n - 1L), id = "food_web")
-    }
-    end_abort("Disconnected targets below n_species - 1 links await the random-web-bounds decision.",
-              id = "food_web")
+  if (reject_if_disconnected && target$connectance < (n - 1) / n^2) {
+    end_abort(sprintf("A connected web of %d species needs a target of at least %d links.",
+                      n, n - 1L), id = "food_web")
   }
   if (is.null(n_links)) {
     if (!is.null(tol_links)) {

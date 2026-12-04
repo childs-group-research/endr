@@ -97,6 +97,14 @@ Julia v0.3.2 checks the inferred return type for a call with two floating-point 
 
 Julia v0.3.2 exports `@expose_data` to declare properties and accepts user-supplied defaults and dependency hooks on `add!`. These authoring interfaces are outside the R v1 port. Built-in hooks such as the body mass supplied for allometric rates are part of the port. [Julia property declaration](../../upstream/EcologicalNetworksDynamics.jl/src/expose_data.jl) · [Julia component addition](../../upstream/EcologicalNetworksDynamics.jl/src/Framework/add.jl)
 
+## Zero connectance and sparse random food webs
+
+**Accepted 4 December 2026 (`random-web-bounds`).** By default, `food_web()` requires the generated web to be connected when feeding arrows are treated as undirected links. Joining S species requires at least S − 1 links, so the constructor rejects lower targets. With `reject_if_disconnected = FALSE`, a five-species niche web can target two links using either `n_links = 2` or `connectance = 2/25`. The usual tolerance and attempt limit apply to the draw. [R regression tests](../../tests/testthat/test-random-web-bounds.R)
+
+For both niche and cascade generators, `connectance = 0` means all S species are present and every entry of the S × S feeding matrix is false. The standalone helpers return this matrix directly. A constrained web admits it when disconnected species are allowed or when S = 1, since one species is connected on its own. The niche link-count argument still requires a positive integer. [Food-web specification](../design/component-reference.md#species-and-the-trophic-network)
+
+Julia v0.3.2 applies the S − 1 minimum to a constrained link-count target even when disconnected webs are allowed. Its connectance path applies the equivalent minimum only when connectivity is required. The upstream tests also exercise a zero-connectance niche web with connectivity disabled. [Julia target checks](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/inputs/foodwebs.jl) · [Julia food-web tests](../../upstream/EcologicalNetworksDynamics.jl/test/internals/inputs/test-foodwebs.jl)
+
 ## Proposed implementation
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
@@ -111,9 +119,8 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 
 ## Decisions still open
 
-Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. The following draft choices affect specific tasks in the map. Their prerequisites and independent behaviours can proceed.
+Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. One design question remains.
 
-- For generated food webs, should R accept zero connectance or a target below the connected-web minimum when disconnected draws are allowed? [Food-web boundary cases](../design/component-reference.md#species-and-the-trophic-network)
 - Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
 
 Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.

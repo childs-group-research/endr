@@ -3,16 +3,17 @@
 #' The niche model assigns each consumer a feeding interval on a ranked niche
 #' axis. The lowest-ranked species has no prey. The cascade model draws links
 #' independently to lower-ranked species and always produces an acyclic web.
-#' Both functions use the current R random stream. A single draw can differ
+#' Sampling uses the current R random stream. A single draw can differ
 #' from its requested connectance or link count. Use [food_web()] to request
 #' a tolerance and reject unsuitable draws when building a model.
 #'
 #' @param ... In order, `n_species` (a positive whole number),
 #'   `connectance = NULL` and `n_links = NULL`. Supply exactly one target.
 #'   Target connectance is the target link count divided by `n_species^2`.
-#'   Niche connectance must be positive and below one half. Cascade connectance
-#'   ranges from zero to `(n_species - 1) / (2 * n_species)`. The link-count
-#'   argument sets the equivalent connectance and uses the same bounds.
+#'   Zero connectance returns a matrix of `FALSE` for either generator.
+#'   Niche connectance must be below one half, and its `n_links` argument
+#'   requires a positive count. Cascade connectance can be at most
+#'   `(n_species - 1) / (2 * n_species)` and its count can be zero.
 #' @return An unlabelled square logical matrix in decreasing rank order. Rows
 #'   are consumers and columns are resources.
 #' @examples
@@ -46,8 +47,11 @@ single_random_web <- function(generator, args) {
 
 draw_random_web <- function(generator, size, connectance) {
   web <- matrix(FALSE, size, size)
+  # At zero connectance all niche feeding intervals have zero width.
+  if (generator == "niche" && connectance == 0) return(web)
   ranks <- sort(stats::runif(size), decreasing = TRUE)
   if (generator == "cascade") {
+    if (size == 1L) return(web)
     p <- 2 * connectance * size / (size - 1)
     for (consumer in seq_len(size)) {
       resources <- which(ranks < ranks[consumer])
