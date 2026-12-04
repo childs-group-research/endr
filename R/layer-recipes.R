@@ -51,7 +51,9 @@
 #' @param functional_form The string `"default"`, a matching functional-form
 #'   blueprint, or a function taking the original quantity and the incoming
 #'   effect and returning one finite number. Interference uses a fixed additive
-#'   effect. For the other layers, supply this option by its full name.
+#'   effect. For the other layers, supply this option by its full name. If
+#'   a primitive such as `sqrt` cannot accept both inputs, the simulation
+#'   reports the layer and recipient species when it evaluates the effect.
 #' @return A component blueprint, or the updated specification in a pipe.
 #' @examples
 #' web <- food_web(list(snail = "kelp", urchin = c("kelp", "eelgrass")))

@@ -85,6 +85,12 @@ With no retained species there are no biomass shares to normalise. R reports zer
 
 For example, `default_model(web, without = "mortality")` builds an inspectable model with mortality missing. Supplying `mortality(0.1)` in that call or appending it later produces the same runnable model. Julia v0.3.2 scopes exclusions to an individual addition. It rejects an explicitly supplied exact match such as `Mortality(0.1)` with `without=Mortality` in the same call and accepts the provider in a later addition. [Julia addition rules](../../upstream/EcologicalNetworksDynamics.jl/src/Framework/add.jl) · [Upstream exclusion example](../../upstream/EcologicalNetworksDynamics.jl/test/user/05-default_model.jl)
 
+## Calling primitive R functions as layer effects
+
+**Accepted 4 December 2026 (`layer-component-variants`).** A competition, facilitation or refuge effect receives the original quantity and the incoming effect as two positional arguments. Users can supply an R primitive directly. If the primitive cannot accept that call, the simulation reports the error when the effect is first evaluated, naming the layer and recipient species. For example, `sqrt` raises an argument-count error and `+` adds the two inputs. [R regression tests](../../tests/testthat/test-layer-component-variants.R)
+
+Julia v0.3.2 checks the inferred return type for a call with two floating-point arguments during component validation. In R the existing declaration check handles ordinary functions, and each evaluation must give one finite number. [Julia functional-form check](../../upstream/EcologicalNetworksDynamics.jl/src/components/nontrophic_layers/nontrophic_components_utils.jl) · [R layer effects](../design/interaction-layers.md#constructors)
+
 ## Proposed implementation
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
