@@ -5,12 +5,15 @@ combination_initial <- c(snail = 0.12, alga = 0.54, limpet = 0.18, kelp = 0.7)
 combination_spec <- function(case) {
   web <- species(names(combination_initial)) +
     food_web(list(snail = "alga", limpet = c("alga", "kelp")))
+  warm <- !is.na(case$temperature_K)
+  if (warm) web <- web + temperature(case$temperature_K)
   growth <- switch(case$growth_request, logistic = logistic_growth(), nutrient = nutrient_intake(2))
   feeding <- switch(case$feeding_request, bioenergetic = bioenergetic_response(),
                     classic = classic_response(), linear = linear_response() + efficiency("miele2019"))
   traits <- body_mass(z = 10) + metabolic_class("all_invertebrates")
   if (case$construction == "manual") {
-    model_spec(web, traits, growth, feeding, metabolism("miele2019"), mortality(0))
+    model_spec(web, traits, growth, feeding,
+               metabolism(if (warm) "binzer2016" else "miele2019"), mortality(0))
   } else {
     default_model(web, traits, growth, feeding)
   }
@@ -78,4 +81,21 @@ test_that("explicit nutrient growth and classic feeding reproduce both reference
 
 test_that("explicit nutrient growth and linear feeding reproduce both reference runs", {
   expect_base_pair("nutrient", "linear")
+})
+
+test_that("temperature permits all explicit manual pairs and guards the default recipe", {
+  rows <- subset(combination_cases, construction %in% c("manual", "default") &
+                   layers == "none" & !is.na(temperature_K))
+  expect_identical(nrow(rows), 12L)
+  expect_identical(sum(rows$outcome == "run"), 8L)
+  for (i in seq_len(nrow(rows))) {
+    case <- rows[i, ]
+    if (case$outcome == "run") {
+      expect_combination_run(case)
+    } else {
+      expect_identical(case$outcome, "temperature-guard")
+      err <- expect_error(build_model(combination_spec(case)), class = "end_component_conflict")
+      expect_identical(err$id, c("temperature", paste0(case$feeding_request, "_response")))
+    }
+  }
 })
