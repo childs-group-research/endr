@@ -1,0 +1,61 @@
+combination_cases <- utils::read.delim(test_path("fixtures", "model-combinations", "cases.tsv"),
+                                      na.strings = "-")
+combination_initial <- c(snail = 0.12, alga = 0.54, limpet = 0.18, kelp = 0.7)
+
+combination_spec <- function(case) {
+  web <- species(names(combination_initial)) +
+    food_web(list(snail = "alga", limpet = c("alga", "kelp")))
+  growth <- switch(case$growth_request, logistic = logistic_growth(), nutrient = nutrient_intake(2))
+  feeding <- switch(case$feeding_request, bioenergetic = bioenergetic_response(),
+                    classic = classic_response(), linear = linear_response() + efficiency("miele2019"))
+  traits <- body_mass(z = 10) + metabolic_class("all_invertebrates")
+  if (case$construction == "manual") {
+    model_spec(web, traits, growth, feeding, metabolism("miele2019"), mortality(0))
+  } else {
+    default_model(web, traits, growth, feeding)
+  }
+}
+
+expect_combination_run <- function(case) {
+  model <- build_model(combination_spec(case))
+  label <- paste(unlist(case[1:6], use.names = FALSE), collapse = "/")
+  providers <- components(model)
+  growth_id <- c(logistic = "logistic_growth", nutrient = "nutrient_intake")[[case$resolved_growth]]
+  expect_identical(providers$id[providers$family == "producer_growth"], growth_id, info = label)
+  expect_identical(providers$id[providers$family == "functional_response"],
+                   paste0(case$resolved_feeding, "_response"), info = label)
+  nutrients <- if (case$resolved_growth == "nutrient") c(n1 = 0.8, n2 = 1.2)
+  state <- c(combination_initial, nutrients)
+  fixture_names <- c(names(combination_initial), if (length(nutrients)) c("nutrient_1", "nutrient_2"))
+  slope <- as.numeric(case[paste0("d_", fixture_names)])
+  terminal <- as.numeric(case[paste0("end_", fixture_names)])
+  rates <- biomass_rates(0, state, model[["plan"]])
+  expect_identical(names(rates), names(state), info = label)
+  # Per-coordinate tolerances are those of the pinned fixture (README.md).
+  expect_true(all(abs(rates - slope) <= 1e-12 + 1e-9 * abs(slope)), info = label)
+  for (method in c("lsodar", "radau")) {
+    solver <- solver_control(method = method, rtol = 1e-9, atol = 1e-11)
+    run <- simulate_model(model, combination_initial, c(0, 0.25), nutrients = nutrients,
+                          solver = solver, extinction = NULL, show_degenerated = FALSE)
+    info <- paste(label, method)
+    expect_identical(run$time, c(0, 0.25), info = info)
+    expect_identical(state_index(run)$name, names(state), info = info)
+    values <- cbind(biomass_matrix(run), nutrient_matrix(run))
+    expect_identical(values[1L, ], state, info = info)
+    expect_true(all(abs(values[2L, ] - terminal) <= 1e-8 + 1e-6 * abs(terminal)), info = info)
+    expect_identical(nrow(extinctions(run)), 0L, info = info)
+  }
+}
+
+expect_base_pair <- function(growth, feeding) {
+  rows <- subset(combination_cases, layers == "none" & is.na(temperature_K) &
+                   growth_request == growth & feeding_request == feeding &
+                   construction %in% c("manual", "default"))
+  expect_identical(rows$construction, c("manual", "default"))
+  expect_identical(rows$outcome, c("run", "run"))
+  for (i in seq_len(nrow(rows))) expect_combination_run(rows[i, ])
+}
+
+test_that("explicit logistic growth and bioenergetic feeding reproduce both reference runs", {
+  expect_base_pair("logistic", "bioenergetic")
+})
