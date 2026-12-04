@@ -47,6 +47,14 @@ expect_combination_run <- function(case) {
   expect_identical(providers$id[providers$family == "producer_growth"], growth_id, info = label)
   expect_identical(providers$id[providers$family == "functional_response"],
                    paste0(case$resolved_feeding, "_response"), info = label)
+  if (!is.na(case$temperature_K) && startsWith(case$construction, "infer")) {
+    # A warm default only supplies Binzer rates for the parent it selected.
+    growth_rate <- if (case$growth_request == "auto") "binzer2016" else "miele2019"
+    feeding_rate <- if (case$feeding_request == "auto") "binzer2016" else "miele2019"
+    ids <- c("growth_rate", "attack_rate", "handling_time")
+    expect_identical(providers$variant[match(ids, providers$id)],
+                     c(growth_rate, feeding_rate, feeding_rate), info = label)
+  }
   active <- combination_layers(case)
   installed <- providers$id[providers$family == "nontrophic_layer"]
   expect_setequal(sub("_layer$", "", installed), active)
@@ -172,4 +180,13 @@ test_that("all rejected combinations fail during construction for the reference 
                     err$id[2L] %in% incompatible, info = label)
     }
   }
+})
+
+test_that("inferred parents and their rates reproduce all successful reference cases", {
+  inferred <- subset(combination_cases, startsWith(construction, "infer"))
+  runs <- subset(inferred, outcome == "run")
+  policies <- c("infer", "infer-growth", "infer-feeding")
+  expect_identical(as.integer(table(factor(inferred$construction, policies))), c(64L, 192L, 64L))
+  expect_identical(as.integer(table(factor(runs$construction, policies))), c(34L, 38L, 34L))
+  for (i in seq_len(nrow(runs))) expect_combination_run(runs[i, ])
 })
