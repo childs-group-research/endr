@@ -19,16 +19,24 @@ combination_spec <- function(case) {
     settings <- lapply(combination_edges[active], function(edge) list(topology = edge, intensity = 0.5))
     web <- web + do.call(nontrophic_layers, settings)
   }
-  growth <- switch(case$growth_request, logistic = logistic_growth(), nutrient = nutrient_intake(2))
-  feeding <- switch(case$feeding_request, bioenergetic = bioenergetic_response(),
-                    classic = classic_response(), linear = linear_response() + efficiency("miele2019"))
-  traits <- body_mass(z = 10) + metabolic_class("all_invertebrates")
-  if (case$construction == "manual") {
-    model_spec(web, traits, growth, feeding,
-               metabolism(if (warm) "binzer2016" else "miele2019"), mortality(0))
-  } else {
-    default_model(web, traits, growth, feeding)
+  spec <- if (case$construction == "manual") model_spec(web) else default_model(web)
+  if (case$construction %in% c("manual", "default")) {
+    spec <- spec + body_mass(z = 10) + metabolic_class("all_invertebrates")
   }
+  if (case$construction == "manual") {
+    spec <- spec + metabolism(if (warm) "binzer2016" else "miele2019") + mortality(0)
+  }
+  if (identical(case$nutrient_signal, "nodes")) spec <- spec + nutrient_nodes(2)
+  if (case$growth_request != "auto") {
+    growth <- switch(case$growth_request, logistic = logistic_growth(), nutrient = nutrient_intake(2))
+    spec <- spec + growth
+  }
+  if (case$feeding_request != "auto") {
+    feeding <- switch(case$feeding_request, bioenergetic = bioenergetic_response(),
+                      classic = classic_response(), linear = linear_response() + efficiency("miele2019"))
+    spec <- spec + feeding
+  }
+  spec
 }
 
 expect_combination_run <- function(case) {
@@ -137,6 +145,31 @@ test_that("all full-layer subsets reproduce their directed effects on logistic-c
     for (i in seq_len(nrow(layered))) {
       rates <- expect_combination_run(layered[i, ])
       expect_true(any(abs(rates - control) > 1e-12), info = layered$layers[i])
+    }
+  }
+})
+
+test_that("all rejected combinations fail during construction for the reference reason", {
+  rejected <- subset(combination_cases, outcome != "run")
+  expect_identical(sum(rejected$outcome == "temperature-guard"), 128L)
+  expect_identical(sum(rejected$outcome == "layer-conflict"), 390L)
+  for (i in seq_len(nrow(rejected))) {
+    case <- rejected[i, ]
+    label <- paste(unlist(case[1:6], use.names = FALSE), collapse = "/")
+    spec <- combination_spec(case)
+    declared <- components(spec)
+    err <- expect_error(build_model(spec), class = "end_component_conflict")
+    expect_identical(components(spec), declared, info = label)
+    if (case$outcome == "temperature-guard") {
+      expect_identical(err$id, c("temperature", paste0(case$feeding_request, "_response")), info = label)
+    } else {
+      active <- paste0(combination_layers(case), "_layer")
+      incompatible <- c(if (case$growth_request == "nutrient" || identical(case$nutrient_signal, "nodes"))
+                          "nutrient_intake",
+                        if (case$feeding_request %in% c("bioenergetic", "linear"))
+                          paste0(case$feeding_request, "_response"))
+      expect_true(length(err$id) == 2L && err$id[1L] %in% active &&
+                    err$id[2L] %in% incompatible, info = label)
     }
   }
 })
