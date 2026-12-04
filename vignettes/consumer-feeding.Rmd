@@ -1,0 +1,205 @@
+---
+title: "03. How consumers feed"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+vignette: >
+  %\VignetteIndexEntry{03. How consumers feed}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+If three models agree on how much a grazer eats during one observation,
+will they predict the same grazing when the alga becomes scarce? Start
+with algal biomass 0.5 and grazer biomass 0.1, as in the opening
+walkthrough. We will calibrate three feeding laws to a gross algal loss of
+0.08 biomass units per unit time at that point and vary algal biomass to
+see where their predictions diverge.
+
+## Follow one unit of prey through the web
+
+Let $Q_{ij}$ be biomass of resource $j$ removed per unit time by consumer
+$i$. The consumer assimilates the fraction $e_{ij}$ of that removal.
+For a web with population biomasses $B_i$ and no non-trophic layers,
+the budget for species $i$ is
+
+$$
+\frac{dB_i}{dt}=G_i+\sum_{j\in R_i} e_{ij}Q_{ij}
+                 -\sum_{k\in C_i} Q_{ki}-(x_i+d_i)B_i .
+$$
+
+$G_i$ is producer growth (zero for consumers), $R_i$ the species eaten by
+$i$, and $C_i$ its predators. The two sums count assimilated food and
+losses to predators. Metabolism $x_i$ and mortality $d_i$ are per unit
+time. Every term is in population biomass units per time. The three laws
+give different expressions for $Q_{ij}$ on an existing feeding link.
+
+**Bioenergetic feeding.** The grazer can assimilate a maximum of $x_iy_i$
+per unit of its biomass per unit time. The relative consumption rate $y_i$
+is dimensionless. At biomass $B_j$ its gross removal is
+
+$$
+Q_{ij}=\frac{B_i x_i y_i}{e_{ij}}\,
+\frac{w_{ij}B_j^h}
+{H_i^h(1+c_iB_i)+\sum_{k\in R_i} w_{ik} B_k^h}.
+$$
+
+The preference $w_{ij}$ weights one link, $H_i$ is the consumer's
+half-saturation biomass for one equally weighted prey ($w=1$) without
+interference, and $h$ controls the shape of the response. The
+intraspecific interference coefficient $c_i$ allows the consumer's own
+biomass to depress its intake. With several prey, all prey contribute to
+the same denominator. Here the physiological parameters set assimilated
+gain, and efficiency determines how much prey must be removed to supply it.
+
+**Classic feeding.** Attack and handling describe the feeding process of
+one individual. With attack coefficient $a_{ij}$, handling coefficient
+$\tau_{ij}$, and individual body mass $M_i$, total removal is
+
+$$
+Q_{ij}=\frac{B_i}{M_i}\,
+\frac{w_{ij}a_{ij}B_j^h}
+{1+c_iB_i+\sum_{k\in R_i}w_{ik}a_{ik}\tau_{ik}B_k^h}.
+$$
+
+When prey are scarce a consumer spends relatively little time handling
+them. At high biomass, handling limits intake. Dividing population biomass
+by individual mass scales individual feeding to the consumer population.
+Efficiency multiplies the resulting removal to determine the biomass gain.
+
+**Linear feeding.** In a range where feeding is proportional to prey biomass,
+the consumption slope $\alpha_i$ sets the rate.
+
+$$
+Q_{ij}=B_i w_{ij}\alpha_i B_j .
+$$
+
+At a fixed consumer biomass, doubling a prey's biomass doubles removal of
+that prey. The linear law has no saturating ceiling. Supply assimilation
+efficiency explicitly when using this law in a simulation.
+
+## Match the observed feeding rate
+
+Let $U$ be the population biomass unit, $m$ the unit of individual mass
+and $T$ the time unit. These are the parameters used on our one feeding
+link. A scalar supplied for a link parameter fills the feeding links. For
+heterogeneous links supply a consumer-by-resource matrix or a labelled
+table. A scalar consumer parameter fills the consumers. Named species
+data can give individual consumers different values.
+
+| Quantity | R input and value here | Shape and units |
+|:--|:--|:--|
+| Preference $w_{ij}$ and efficiency $e_{ij}$ | `consumers_preferences = 1`, `efficiency = 0.5` | Feeding links, dimensionless |
+| Hill exponent $h$ and interference $c_i$ | `hill_exponent = 1`, `intraspecific_interference = 0` | Dimensionless shared $h$, consumer $c_i$ in $U^{-1}$ |
+| Metabolic loss $x_i$ and ceiling ratio $y_i$ | `metabolism` and `maximum_consumption` | Species $x_i$ in $T^{-1}$, dimensionless consumer $y_i$ |
+| Half-saturation $H_i$ | `half_saturation_density = 0.5` | Consumers, $U$ |
+| Body mass $M_i$ | `body_mass = 1` | Species, $m$ |
+| Attack $a_{ij}$ and handling $\tau_{ij}$ | `attack_rate = 3.2`, `handling_time = 0.625` | Feeding links, $m/(T U^h)$ and $T/m$ |
+| Linear slope $\alpha_i$ | `consumption_rate = 1.6` | Consumers, $1/(T U)$ |
+
+Take $x=0.2$, $y=4$, $e=0.5$ and $h=1$. Write $P$ for algal biomass
+and $C$ for grazer biomass. The bioenergetic law now gives
+$Q/C=1.6P/(0.5+P)$. Choose $a=3.2$, $\tau=0.625$ and $M=1$ in the
+classic law to obtain $Q/C=3.2P/(1+2P)$, the same curve. For linear
+feeding, $\alpha=1.6$ makes $Q/C=0.8$ at $P=0.5$. Thus all three give
+$Q=0.08$ at $C=0.1$ and assimilated gain $eQ=0.04$.
+
+```{r response-curves, fig.width=6.2, fig.height=3.8, fig.cap="Predicted algal removal at a fixed grazer biomass of 0.1. Open circles show the classic response lying on the bioenergetic curve. The dashed line gives linear feeding.", fig.alt="The linear and saturating curves meet at algal biomass 0.5. The linear prediction is lower below that biomass and higher above it."}
+P <- seq(0, 1.25, length.out = 101)
+C <- 0.1
+bio_removal <- C * 1.6 * P / (0.5 + P)
+classic_removal <- C * 3.2 * P / (1 + 2 * P)
+linear_removal <- C * 1.6 * P
+
+plot(P, bio_removal, type = "l", ylim = range(bio_removal, linear_removal),
+     lwd = 2, col = "#007F67", xlab = "Algal biomass",
+     ylab = "Algal biomass removed per unit time")
+lines(P, linear_removal, lty = 2, lwd = 2, col = "#913C26")
+sampled <- seq(1, length(P), by = 10)
+points(P[sampled], classic_removal[sampled], pch = 1)
+legend("topleft", c("Bioenergetic", "Classic", "Linear"), bty = "n",
+       lty = c(1, NA, 2), pch = c(NA, 1, NA),
+       col = c("#007F67", "black", "#913C26"))
+```
+
+At $P=1$ linear feeding predicts a removal of 0.16 per unit time, while
+the two saturating laws give about 0.107. The agreement between classic
+and bioenergetic feeding here follows from how we matched their parameters.
+For instance, lowering $e$ alone in the bioenergetic model raises the gross
+removal required to meet the same assimilated gain. Lowering $e$ alone in
+the classic model reduces gain for a given gross removal.
+
+## Let both biomasses vary
+
+Build three versions of the same ecological community. The growth, mortality,
+metabolic rates, and initial state are common to all three.
+
+```{r three-models}
+library(endr)
+
+base <- model_spec(species(c("alga", "grazer")), food_web(list(grazer = "alga")),
+                   logistic_growth(growth_rate = 1, carrying_capacity = 1),
+                   metabolism(c(alga = 0, grazer = 0.2)), mortality(0))
+laws <- list(
+  bioenergetic = bioenergetic_response(
+    maximum_consumption = 4, half_saturation_density = 0.5, hill_exponent = 1,
+    consumers_preferences = 1, efficiency = 0.5, intraspecific_interference = 0),
+  classic = classic_response(
+    body_mass = 1, attack_rate = 3.2, handling_time = 0.625, hill_exponent = 1,
+    consumers_preferences = 1, efficiency = 0.5, intraspecific_interference = 0),
+  linear = linear_response(consumption_rate = 1.6, consumers_preferences = 1,
+                           efficiency = 0.5)
+)
+models <- lapply(laws, function(law) build_model(base + law))
+initial <- c(alga = 0.5, grazer = 0.1)
+times <- seq(0, 25, by = 0.1)
+biomass <- lapply(models, function(model) {
+  biomass_matrix(simulate_model(model, initial, times, extinction = NULL))
+})
+at_time_10 <- t(vapply(biomass, function(B) B[times == 10, ], initial))
+round(at_time_10, 3)
+```
+
+```{r verify-match, include=FALSE}
+stopifnot(isTRUE(all.equal(bio_removal, classic_removal)),
+          max(abs(biomass$classic - biomass$bioenergetic)) < 1e-6)
+for (model in models) {
+  B <- biomass_matrix(simulate_model(model, initial, c(0, 1e-5), extinction = NULL))
+  slopes <- (B[2L, ] - B[1L, ]) / 1e-5
+  stopifnot(max(abs(slopes - c(alga = 0.17, grazer = 0.02))) < 2e-5)
+}
+```
+
+At time 10 the linear model retains 0.196 units of algal biomass, compared
+with 0.062 in either saturating model. Follow both populations past this
+observation to see how long each grazer has to wait for its food to recover.
+
+```{r feeding-trajectories, fig.width=6.5, fig.height=3.6, fig.cap="Alga and grazer trajectories from the same initial biomasses and grazing rate. Circles mark every two time units of the classic simulation. The two panels use the same biomass scale.", fig.alt="Classic circles follow the bioenergetic curve in both populations. Compared with linear feeding, the alga dips lower and rebounds more strongly with the matched saturating laws. The grazer trough follows the algal trough."}
+old <- par(mfrow = c(1, 2), mar = c(4.1, 4.1, 1.8, 0.6))
+marks <- seq(1, length(times), by = 20)
+for (sp in names(initial)) {
+  plot(times, biomass$bioenergetic[, sp], type = "l", lwd = 2,
+       col = "#007F67", ylim = range(0, unlist(biomass)), main = sp,
+       xlab = "Model time", ylab = "Biomass (U)")
+  lines(times, biomass$linear[, sp], lty = 2, lwd = 2, col = "#913C26")
+  points(times[marks], biomass$classic[marks, sp], pch = 1, cex = 0.8)
+}
+legend("topright", c("Bioenergetic", "Classic", "Linear"), bty = "n",
+       lty = c(1, NA, 2), pch = c(NA, 1, NA), cex = 0.8,
+       col = c("#007F67", "black", "#913C26"))
+par(old)
+```
+
+The classic circles sit on the bioenergetic curve because the two laws
+give the same removal across the entire prey range in this example. Below
+0.5 algal biomass, the linear grazer takes less food per unit of its own
+biomass. The alga bottoms out near 0.18 under linear feeding and near
+0.02 under the saturating laws. In both cases the grazer declines after
+its food becomes scarce. Observations spanning the food shortage and
+recovery would reveal differences that a single feeding measurement missed.
+
+The package paper develops the food-web biomass budget and the ecological
+assumptions behind these feeding models. [Model descriptions and references](https://doi.org/10.1111/2041-210X.14497)
+
+[Previous: Building a food web from ecological data](food-web-data.html) ·
+[Next: What limits producer growth?](producer-growth.html) · [All chapters](index.html)

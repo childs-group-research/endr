@@ -1,0 +1,180 @@
+---
+title: "07. Disturbance, extinction, and recovery"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+vignette: >
+  %\VignetteIndexEntry{07. Disturbance, extinction, and recovery}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Suppose a patch is surveyed at times 0, 1, 2, and 3. An alga is present at the
+second survey and absent at the third. When did the snail lose its food
+supply? In `endr` we can distinguish the date of a planned removal, the time
+a declining population crosses an extinction threshold, and the observation
+at which we first see the loss.
+
+## Remove a resource between surveys
+
+The snail feeds on alga alone. The limpet eats both alga and kelp. Give each
+species an initial biomass of 0.5 in a common biomass unit. Use the standard
+logistic growth and bioenergetic feeding laws in both a control patch and a
+patch subject to complete removal of the alga.
+
+```{r make-patch}
+library(endr)
+
+labels <- c("alga", "kelp", "snail", "limpet")
+feeding <- food_web(list(snail = "alga", limpet = c("alga", "kelp")))
+patch <- default_model(species(labels), feeding)
+surveys <- 0:3
+control <- simulate_model(patch, initial = 0.5, times = seq(0, 3, by = 0.025))
+
+removal <- state_event(1.5, function(time, state, model) {
+  state$species["alga"] <- 0
+  state
+})
+treated <- simulate_model(patch, initial = 0.5, times = surveys,
+                          events = list(removal), show_degenerated = FALSE)
+
+control_alga <- biomass_matrix(control)[, "alga"]
+survey_rows <- match(surveys, control$time)
+data.frame(time = treated$time, control_alga = control_alga[survey_rows],
+           treated_alga = biomass_matrix(treated)[, "alga"])
+extinctions(treated)
+```
+
+```{r verify-removal, include=FALSE}
+event <- extinctions(treated)
+stopifnot(identical(event$species, "alga"), identical(event$cause, "intervention"),
+          identical(event$time, 1.5), !1.5 %in% treated$time)
+```
+
+The two patches follow the same trajectory up to the removal. Just before
+time 1.5 the alga still has about 0.119 biomass units. The treatment takes
+that remaining biomass to zero in one step. There is no treatment survey
+at 1.5, yet the event log records an
+`intervention` at exactly that time. At a scheduled event, `state$species`
+and `state$nutrients` hold the current named abundances. The function returns
+both fields so the solver can resume integration from the updated state.
+A survey scheduled for the same time would record the updated biomasses.
+The `show_degenerated` option silences the end-of-run network message. We
+examine the surviving feeding links in the next article.
+
+```{r removal-figure, fig.width=6.2, fig.height=3.4, fig.cap="Algal biomass in the two patches. Symbols mark surveys. The control gives the common path up to the instant of removal. The vertical segment at time 1.5 shows the loss of all remaining algal biomass.", fig.alt="Algal biomass falls in both patches from 0.5 to about 0.119 at time 1.5. There it drops vertically to zero in the treated patch, while the control still supports about 0.10 at time 3."}
+removed_at <- extinctions(treated)$time
+before <- control$time <= removed_at
+plot(control$time, control_alga, type = "l", col = "#006F68", lwd = 2,
+     ylim = c(0, 0.5), xlab = "Model time", ylab = "Algal biomass (units)")
+lines(c(control$time[before], removed_at, max(surveys)),
+      c(control_alga[before], 0, 0), col = "#A44700", lty = 2, lwd = 2)
+points(surveys, control_alga[survey_rows], col = "#006F68", pch = 1, cex = 1.3)
+points(surveys, biomass_matrix(treated)[, "alga"], col = "#A44700", pch = 17)
+legend("topright", c("Control", "Removal"), col = c("#006F68", "#A44700"),
+       lty = c(1, 2), pch = c(1, 17), lwd = 2, bty = "n")
+```
+
+## Locate a continuous extinction
+
+For a crossing with a known time, consider a single algal population in a
+culture whose conditions prevent growth. Set its intrinsic growth rate and
+metabolic rate to zero and its background mortality to $d=1$ per unit time.
+The equation $dB/dt=-dB$ gives $B(t)=B_0\exp(-dt)$. Starting at $B_0=1$
+biomass unit, it first reaches a removal threshold $B_{\mathrm{min}}=0.5$ at
+
+$$
+t_{\mathrm{loss}}=\frac{\log(B_0/B_{\mathrm{min}})}{d}=\log(2).
+$$
+
+Include a dissolved nutrient so we can track what happens to the culture
+after the loss. Here growth and uptake are zero, and the nutrient follows
+$dN/dt=D(N_{\mathrm{in}}-N)$. Its turnover $D=0.5$ is in inverse model
+time and the inflow concentration $N_{\mathrm{in}}=2$ has the same units
+as $N$. With $N(0)=0$, the predicted concentration is
+$N(t)=2(1-\exp(-0.5t))$.
+
+```{r crossing}
+culture <- model_spec(species("alga"), food_web(matrix(0, 1, 1)),
+                      nutrient_intake("N", growth_rate = 0, turnover = 0.5,
+                                      supply = 2),
+                      linear_response(efficiency = 1), metabolism(0), mortality(1))
+limit <- extinction_control(threshold = 0.5)
+
+run_culture <- function(method) {
+  simulate_model(culture, initial = 1, nutrients = 0, times = 0:3,
+                 extinction = limit, show_degenerated = FALSE,
+                 solver = solver_control(method = method, rtol = 1e-8, atol = 1e-12))
+}
+lsodar_run <- run_culture("lsodar")
+radau_run <- run_culture("radau")
+data.frame(method = c("LSODAR", "RADAU"), predicted = log(2),
+           recorded = c(extinctions(lsodar_run)$time, extinctions(radau_run)$time))
+data.frame(time = lsodar_run$time, alga = biomass_matrix(lsodar_run)[, "alga"],
+           N = nutrient_matrix(lsodar_run)[, "N"])
+```
+
+```{r verify-crossing, include=FALSE}
+for (run in list(lsodar_run, radau_run)) {
+  stopifnot(abs(extinctions(run)$time - log(2)) < 1e-7,
+            max(abs(nutrient_matrix(run)[, "N"] - 2 * (1 - exp(-0.5 * run$time)))) < 1e-6)
+}
+```
+
+Both solvers locate the downward crossing near 0.693 between the first two
+surveys. The model removes the alga at that crossing and keeps its biomass
+at zero. The dissolved nutrient, initially at zero, reaches about 0.787 by
+time 1 because inflow continues. The species extinction rule applies only
+to species. For a run starting with multiple species, thresholds can also be
+a named vector with a value in biomass units for every species. A species
+already at or below its threshold at the initial time is removed immediately.
+
+```{r crossing-figure, fig.width=6.7, fig.height=3.5, fig.cap="The dotted vertical line marks the extinction crossing in both panels. The curves are the analytic predictions for biomass and nutrient concentration. Circles mark the four saved solver observations.", fig.alt="Algal biomass declines from one to one half by time 0.693, then drops to zero. Dissolved nitrogen rises smoothly through extinction, reaching 1.55 at time 3."}
+crossing <- extinctions(lsodar_run)$time
+before <- seq(0, crossing, length.out = 80)
+old_par <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 0.7))
+plot(c(before, crossing, 3), c(exp(-before), 0, 0), type = "l",
+     xlab = "Model time", ylab = "Biomass (units)", main = "Alga",
+     lwd = 2, col = "#006F68", ylim = c(0, 1))
+abline(v = crossing, lty = 3, col = "grey45")
+points(lsodar_run$time, biomass_matrix(lsodar_run)[, "alga"], pch = 16)
+curve(2 * (1 - exp(-0.5 * x)), from = 0, to = 3, ylim = c(0, 2),
+      xlab = "Model time", ylab = "Concentration (pool units)",
+      main = "Dissolved nitrogen", lwd = 2, col = "#0072B2")
+abline(v = crossing, lty = 3, col = "grey45")
+points(lsodar_run$time, nutrient_matrix(lsodar_run)[, "N"], pch = 16)
+par(old_par)
+```
+
+The removal threshold encodes an ecological assumption. Solver tolerances
+control numerical accuracy. `rtol` scales the numerical error allowance
+with a state's magnitude, while `atol` sets its absolute scale near zero.
+Holding the removal threshold fixed while tightening solver tolerances or
+changing solver gives a check on the numerical precision of an event date.
+
+## Decide when a run has settled
+
+After the alga disappears, the nutrient still has some distance to travel
+towards its inflow concentration of 2. We can stop when all state variables
+are changing slowly for several consecutive observations.
+
+```{r steady}
+settled <- simulate_model(culture, initial = 1, nutrients = 0, times = 0:50,
+                          extinction = limit, show_degenerated = FALSE,
+                          steady_state = steady_state_control(atol = 1e-4, rtol = 0,
+                                                              consecutive = 3))
+data.frame(status = settled$status, last_time = tail(settled$time, 1),
+           last_N = tail(nutrient_matrix(settled)[, "N"], 1))
+```
+
+The stopping criterion checks $|\dot y_i|\leq a+r|y_i|$ for each species
+and nutrient state $y_i$. Here the absolute rate tolerance $a=10^{-4}$ is in
+each state's abundance units per model time unit. The relative rate tolerance
+$r$, in inverse model time, is zero. The analytic nutrient rate
+$\exp(-0.5t)$ first passes this test on our grid at time 19. Three successive
+qualifying observations end the run at time 21. This is evidence of small
+rates on this trajectory. To assess stability, a separate analysis would ask
+whether nearby perturbed states return to the equilibrium.
+
+[Previous: Interactions beyond feeding](interaction-layers.html) ·
+[Next: Reading community change](community-change.html) · [All chapters](index.html)

@@ -3,10 +3,12 @@ Title: Ecological Network Dynamics in R
 Version: 0.0.0.9000
 Authors@R:
     person("Package", "Maintainer", , "maintainer@example.invalid", role = c("aut", "cre"))
-Description: Build ecological model specifications from reusable components
-    and inspect named food webs as sparse consumer-by-resource matrices.
-    Implements the first components of a standalone R port of the Julia
-    package 'EcologicalNetworksDynamics.jl'.
+Description: Build and simulate ecological communities from food webs,
+    producer growth laws, and consumer feeding responses. Model nutrient
+    limitation, body-mass and temperature scaling, non-trophic interactions,
+    and disturbances. Inspect biomass trajectories, extinctions, and changes
+    in community structure. Implements models from the Julia package
+    'EcologicalNetworksDynamics.jl' using R solvers.
 License: file LICENSE
 Depends:
     R (>= 4.1.0)

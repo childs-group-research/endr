@@ -1,0 +1,224 @@
+---
+title: "10. Building and revising model recipes"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+vignette: >
+  %\VignetteIndexEntry{10. Building and revising model recipes}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Suppose the kelp bed and the algal lawn both lose suitable growing space.
+Can we lower their carrying capacities and still show a colleague exactly
+which assumptions produced the original trajectory? We will keep the
+feeding links, initial biomasses and observation dates fixed, change one
+parameter, then trace how the other values entered each model.
+
+## Keep the recipe with the result
+
+A component such as `carrying_capacity(1)` describes one choice. A
+**specification** collects those choices and sets the policy for filling
+gaps. Building it determines species order, checks dependencies and
+calculates the rates. A **solution** adds the initial conditions, solver
+settings and observations from a particular run.
+
+```{r assemble}
+library(endr)
+
+labels <- c("alga", "kelp", "snail", "limpet")
+diet <- list(snail = "alga", limpet = c("alga", "kelp"))
+web <- food_web(diet)
+
+recipe <- default_model() + species(labels) + web + carrying_capacity(1)
+piped <- default_model() |>
+  species(labels) |>
+  food_web(diet) |>
+  carrying_capacity(1)
+
+original <- build_model(recipe)
+stopifnot(identical(original, build_model(piped)))
+subset(components(original),
+       id %in% c("carrying_capacity", "logistic_growth",
+                 "bioenergetic_response", "body_mass"),
+       select = c(id, variant, origin, path))
+```
+
+The carrying capacity is an explicit choice, applied to both producers.
+The underlying logistic and bioenergetic laws were selected by
+`default_model()`. The default body-mass rule supplies a dependency for
+the allometric rates. A row's `path` tells you where the recipe supplied it.
+Use `property_names(original)` to discover which *values* the built model
+exposes.
+
+```{r branch}
+init <- c(alga = 0.5, kelp = 0.5, snail = 0.1, limpet = 0.1)
+times <- seq(0, 2, by = 0.05)
+baseline <- simulate_model(original, init, times)
+
+smaller <- replace_component(model_recipe(get_model(baseline)),
+                             carrying_capacity(0.6))
+reduced <- build_model(smaller)
+restricted <- simulate_model(reduced, init, times)
+
+producers <- c("alga", "kelp")
+rbind(original_K = model_property(original, "carrying_capacity")[producers],
+      reduced_K = reduced$carrying_capacity[producers])
+```
+
+The table confirms the new value of $K$ for each producer. At the initial
+biomass of 0.5, the logistic crowding factor $1-B/K$ falls from 0.5 to about
+0.17. Watch the kelp through the first half of the run. The original
+population gains biomass, while under the lower capacity grazing already
+absorbs almost all its production.
+
+```{r capacity-trajectories, fig.width=6.5, fig.height=3.5, fig.cap="The original and revised recipes start from the same patch. Each panel uses the same biomass scale. Only the two producers' carrying capacities differ between runs.", fig.alt="At K equal to 1, kelp peaks above 0.6 before declining. At K equal to 0.6 it declines from 0.5. The alga is lower under the reduced capacity in both the early and late observations."}
+old <- par(mfrow = c(1, 2), mar = c(4.1, 4.1, 1.8, 0.6))
+for (sp in producers) {
+  B <- cbind(biomass_matrix(baseline)[, sp], biomass_matrix(restricted)[, sp])
+  matplot(times, B, type = "l", main = sp, ylim = c(0.24, 0.70),
+          col = c("#255F85", "#A34B14"), lty = 1:2, lwd = 2,
+          xlab = "Model time", ylab = "Producer biomass")
+  if (sp == "alga") legend("topright", c("K = 1", "K = 0.6"), bty = "n",
+                           col = c("#255F85", "#A34B14"), lty = 1:2, lwd = 2)
+}
+par(old)
+```
+
+By time 2 the alga reaches 0.281 biomass units under the lower capacity,
+compared with 0.335 in the original run. Kelp reaches 0.431 and 0.582,
+respectively. By then both crowding and grazing contribute to the differences.
+
+`replace_component()` targets an explicitly declared component at the top
+level. To revise a parameter embedded inside a growth or feeding law,
+replace that law. To set an automatic default explicitly, add a component
+to the specification. With a sampled web, `model_recipe()` fixes the
+realised links for replay, as in [When the food web is uncertain](uncertain-webs.html).
+
+## Who supplied the nutrients?
+
+The web has two producers, so the per-producer fallback will create two
+nutrient pools. A named pool lets both producers draw on the same resource.
+We can trace the difference by building four recipes with the same web.
+
+```{r sources}
+node_record <- function(spec) {
+  model <- build_model(spec)
+  row <- subset(components(model), id == "nutrient_nodes")
+  data.frame(pools = paste(model$nutrients$names, collapse = ", "),
+             origin = row$origin, path = row$path)
+}
+
+rbind(
+  fallback = node_record(default_model(web, nutrient_intake())),
+  embedded = node_record(default_model(web, nutrient_intake(nodes = 1))),
+  separate = node_record(default_model(web, nutrient_intake(nodes = NULL),
+                                       nutrient_nodes("N"))),
+  automatic = node_record(default_model(web, nutrient_supply(4)))
+)
+```
+
+An explicitly requested intake law can **imply** one pool per producer.
+Passing `nodes = 1` **embeds** a one-pool component inside that law.
+Passing `nodes = NULL` lets the **explicit** declaration elsewhere provide
+the named pool. In the last model, the scalar supply signals nutrient
+growth but gives no pool count. The resolver selects the intake law and
+provides its per-producer fallback, with origin **default**. The labels
+alone would conceal the difference between the first and last recipes.
+
+```{r inspect}
+catalogue <- component_catalog("nutrient_intake")
+catalogue$can_imply[[1]]
+fields <- blueprint_children(nutrient_intake(supply = c(N = 4, P = 2)))
+fields[fields$field %in% c("nodes", "supply"), c("field", "relation")]
+```
+
+Here the named supply vector establishes the nutrient index. Inspecting
+the recipe shows an embedded supply and an absent `nodes` field. Building
+the model records an implied node index at the supply component's path.
+
+## Diagnose an incomplete or incompatible model
+
+A team might agree to supply its own mortality estimates for every model.
+Use `without` to suppress automatic mortality throughout the specification.
+You can still inspect the built food web. Ask for simulation readiness
+before launching a set of runs.
+
+```{r readiness}
+partial <- default_model(web, without = "mortality")
+missing_rates <- tryCatch(check_model(build_model(partial)),
+                          end_incomplete_model = function(e) e$missing)
+missing_rates
+completed <- build_model(partial + mortality(0.02))
+stopifnot(has_component(check_model(completed), "mortality"))
+```
+
+That supplies a per-capita loss of 0.02 per unit time. A different error
+arises if we ask a nutrient model to use a full refuge layer.
+
+```{r conflict}
+refuge <- refuge_layer(list(kelp = "alga"))
+tryCatch(build_model(default_model(web, nutrient_intake(), refuge)),
+         end_component_conflict = function(e) e$id)
+```
+
+These components specify an unsupported combination even if their inputs
+are valid separately. To study refuge effects on feeding, use the supported
+logistic–classic model. To study nutrient limitation, retain nutrient intake
+and its supply and uptake components. The [model selection table](model-reference.html)
+shows the combinations for which the package defines dynamics.
+
+## Share ecological assumptions as ordinary R functions
+
+Hold the web and classic feeding rates fixed and change how kelp shelters
+the alga. In open water, attack rates keep their baseline values. With
+exposure $u$, the built-in refuge multiplies baseline attack by $1/(1+u)$.
+Our custom function uses $\exp(-u)$. Both give full attack at zero
+exposure. At positive exposure the exponential gives the alga stronger
+protection. Does that difference accumulate over a grazer's feeding history?
+
+```{r extend}
+producer_traits <- function(r, K) growth_rate(r) + carrying_capacity(K)
+protected_attack <- function(attack, exposure) attack * exp(-exposure)
+
+coast <- default_model(web, classic_response(), producer_traits(1, 1))
+cover <- list(kelp = "alga")
+treatments <- list(
+  Open = coast,
+  Reciprocal = coast + refuge_layer(cover, intensity = 0.5),
+  Exponential = coast + refuge_layer(cover, intensity = 0.5,
+                                      functional_form = protected_attack)
+)
+shelter_times <- seq(0, 8, by = 0.1)
+shelter_runs <- lapply(treatments, simulate_model, initial = init, times = shelter_times)
+
+final_grazers <- function(run) {
+  final <- tail(biomass_matrix(run), 1)
+  sum(final[, c("snail", "limpet")])
+}
+round(vapply(shelter_runs, final_grazers, numeric(1)), 3)
+```
+
+```{r custom-refuge-trajectories, fig.width=6.3, fig.height=3.6, fig.cap="Algal biomass under three shelter assumptions on the same classic food web. Reciprocal and exponential shelter use the same kelp-to-alga link and intensity.", fig.alt="All three algal populations rise and then decline. The open-water population falls earliest and finishes lowest. The exponential refuge retains slightly more alga than the reciprocal refuge."}
+alga <- vapply(shelter_runs, function(run) biomass_matrix(run)[, "alga"],
+               numeric(length(shelter_times)))
+colours <- c("#484848", "#287691", "#984723")
+matplot(shelter_times, alga, type = "l", col = colours, lty = 1:3, lwd = 2,
+        xlab = "Model time", ylab = "Algal biomass", ylim = c(0.2, 0.8))
+legend("bottomleft", colnames(alga), col = colours, lty = 1:3, lwd = 2, bty = "n")
+```
+
+At time 8 the open patch has 0.273 biomass units of alga, the built-in
+refuge 0.375, and the exponential refuge 0.394. Either shelter produces a
+larger change here than switching between their functional forms. The
+`final_grazers()` summary asks a different question of the same runs.
+At that date the two grazers together hold the most biomass in open water,
+where they have had easiest access to the alga.
+
+A custom layer function receives two scalars and returns one finite value,
+in this case an attack coefficient in its original units. A parameter
+bundle and a statistic such as `final_grazers()` can both be ordinary R
+functions. The package manages component registration and property paths.
+
+[Previous: When the food web is uncertain](uncertain-webs.html) ·
+[Next: Model and function reference](model-reference.html) · [All chapters](index.html)

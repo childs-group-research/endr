@@ -1,0 +1,166 @@
+---
+title: "08. Reading community change"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+vignette: >
+  %\VignetteIndexEntry{08. Reading community change}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+How can a patch retain both grazers even after one loses its entire food
+supply? Biomass describes who is still present. Feeding links tell us which
+populations still have a route to primary production. Read the two together
+to interpret a sudden loss.
+
+## Observe the patch and the surviving web
+
+Start every species at 0.5 biomass units. The snail eats alga, while the limpet
+eats alga and kelp. Remove the alga at time 1.5 and survey the patch at times
+0, 1, 2, and 3.
+
+```{r patch}
+library(endr)
+
+labels <- c("alga", "kelp", "snail", "limpet")
+feeding <- food_web(list(snail = "alga", limpet = c("alga", "kelp")))
+patch <- default_model(species(labels), feeding)
+removal <- state_event(1.5, function(time, state, model) {
+  state$species["alga"] <- 0
+  state
+})
+run <- simulate_model(patch, initial = 0.5, times = 0:3,
+                      events = list(removal), show_degenerated = FALSE)
+extinctions(run)
+```
+
+Take snapshots an instant before the removal and at the removal itself.
+The recorded extinction date determines which species and links are live,
+so the snapshots can be taken between biomass observations.
+
+```{r feeding-paths}
+before <- get_topology(run, date = 1.49)
+after <- get_topology(run, date = 1.5)
+trophic_adjacency(before)[c("snail", "limpet")]
+trophic_adjacency(after)[c("snail", "limpet")]
+starving_consumers(after)
+lapply(disconnected_components(after), function(group) live_nodes(group)$name)
+```
+
+```{r verify-paths, include=FALSE}
+stopifnot(identical(trophic_adjacency(before)$snail, "alga"),
+          identical(trophic_adjacency(after)$snail, character()),
+          identical(trophic_adjacency(after)$limpet, "kelp"),
+          identical(starving_consumers(after)$name, "snail"))
+```
+
+The surviving graph has two groups when we ignore feeding direction. Kelp
+and limpet are connected. The snail is alone. `starving_consumers()` asks
+whether a living consumer can reach any living producer by following feeding
+links through its prey. It still classifies the snail as a consumer after
+its diet becomes empty. At time 2 the snail still has biomass, and over
+the remaining interval it loses biomass to metabolism. The limpet retains
+a feeding link to kelp and can continue assimilating food.
+
+```{r grazer-figure, fig.width=6, fig.height=3.4, fig.cap="Grazer biomasses at the four surveys. Lines join observations and the vertical dashed line marks removal of the alga.", fig.alt="The snail has lost biomass by the first post-removal survey. The limpet retains a larger biomass and still has access to kelp."}
+grazers <- biomass_matrix(run, c("snail", "limpet"))
+matplot(run$time, grazers, type = "b", pch = c(16, 17), lty = c(1, 2),
+        col = c("#006F68", "#8E4664"), ylim = c(0, max(grazers) * 1.1),
+        xlab = "Time (model time units)", ylab = "Grazer biomass (biomass units)")
+abline(v = 1.5, col = "grey45", lty = 3)
+legend("bottomleft", colnames(grazers), pch = c(16, 17), lty = c(1, 2),
+       col = c("#006F68", "#8E4664"), bty = "n")
+```
+
+## Choose a community measure
+
+Let $B_i$ be the biomass of species $i$ at one survey, $S$ the number of
+species in the original input, and $\theta$ a reporting cutoff in biomass
+units. The retained set is $I=\{i:B_i>\theta\}$. The comparison is strict.
+Each summary below is computed separately for each saved time.
+
+| Measure | Calculation | Interpretation |
+|---|---|---|
+| `richness()` | $R=\sum_i \mathbf{1}(B_i>\theta)$ | Number of species over the cutoff. |
+| `persistence()` | $R/S$ | Fraction of the original species list over the cutoff, including originally supplied species of zero biomass in the denominator. |
+| `total_biomass()` | $\sum_i B_i$ | Standing biomass of all species in their common biomass unit. |
+| `shannon_diversity()` | $\exp(-\sum_{i\in I}p_i\log p_i)$ with $p_i=B_i/\sum_{j\in I}B_j$ | Effective number of equally abundant species among those retained. It is zero when the retained set is empty. |
+
+```{r community-measures}
+summary_by_time <- data.frame(time = run$time,
+                              richness = richness(run),
+                              persistence = persistence(run),
+                              total_biomass = total_biomass(run),
+                              effective_species = shannon_diversity(run))
+round(summary_by_time, 3)
+```
+
+At time 0 the four equal biomasses give richness and effective diversity
+both equal to 4, persistence of 1, and total biomass of 2. By time 1
+richness is still 4 while effective diversity has dropped to about 3.54.
+Abundances have become less even before a single species has been lost.
+At time 2 persistence is 0.75 because three of the four species remain.
+
+Now suppose a survey reports only biomasses strictly above 0.5. At time 0
+every biomass is exactly on this boundary. Changing the cutoff after the run
+changes the summaries we report.
+
+```{r reporting-cutoff}
+data.frame(time = run$time, live_richness = richness(run),
+           over_cutoff = richness(run, threshold = 0.5),
+           effective_over_cutoff = round(shannon_diversity(run, threshold = 0.5), 2))
+```
+
+The first survey reports zero species above the cutoff, even though all four
+populations are alive. The extinction threshold used during integration
+would remove a species from further dynamics when reached in a downward
+crossing. The analytical cutoff simply filters the saved values.
+
+## Keep nutrient pools in their own compartment
+
+Use the same food web with growth limited by one dissolved nutrient. Leave
+the alga in place. Start each species at 0.5 biomass units and nitrogen at
+5 nutrient units. Summarise the mixed solution on the first three survey dates.
+
+```{r mixed-states}
+mixed <- simulate_model(patch + nutrient_intake("N", growth_rate = 1),
+                        initial = 0.5, nutrients = 5, times = seq(0, 2, by = 0.025))
+state_index(mixed)
+subset(as.data.frame(mixed), time == 0)
+N <- nutrient_matrix(mixed)[, "N"]
+measures <- data.frame(time = mixed$time, species = richness(mixed),
+                       persistence = persistence(mixed), standing_biomass = total_biomass(mixed),
+                       effective_species = shannon_diversity(mixed), nitrogen = N)
+round(subset(measures, time %in% 0:2), 3)
+```
+
+All four community measures operate on species biomass in a mixed solution.
+The four equally abundant species start with richness and effective diversity
+both equal to 4, persistence of 1, and standing biomass of 2. The five units
+of dissolved nitrogen enter none of these calculations.
+
+```{r mixed-community-figure, fig.width=6.8, fig.height=3.6, fig.cap="The four species and their shared nitrogen pool over the same two survey intervals. Biomass and nitrogen concentration have separate vertical scales.", fig.alt="All four species start with equal biomass. The limpet gains while both producers decline. Nitrogen concentration falls from 5 to about 4.15 pool units."}
+B <- biomass_matrix(mixed)
+colours <- c(alga = "#A44700", kelp = "#0072B2", snail = "#006F68", limpet = "#8E4664")
+old_par <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 0.7))
+matplot(mixed$time, B, type = "l", lwd = 2, lty = 1:4, col = colours[colnames(B)],
+        ylim = c(0, 1.25 * max(B)), xlab = "Model time",
+        ylab = "Biomass (units)", main = "Species")
+legend("topleft", colnames(B), lty = 1:4, col = colours[colnames(B)],
+       lwd = 2, bty = "n", ncol = 2, cex = 0.8)
+plot(mixed$time, N, type = "l", lwd = 2, col = "#0072B2",
+     xlab = "Model time", ylab = "Concentration (pool units)", main = "Dissolved nitrogen")
+par(old_par)
+```
+
+At time 2 all four species are present, but the limpet's biomass is more
+than seven times the alga's. Effective diversity has fallen to 3.28.
+Over the same interval the nitrogen available to the producers has fallen
+from 5 to 4.15 pool units.
+Use `biomass_matrix()` and `nutrient_matrix()` for separate numerical analyses,
+or use the `compartment` column of `as.data.frame()` to group observations
+before summarising.
+
+[Previous: Disturbance, extinction, and recovery](disturbance-extinction.html) ·
+[Next: When the food web is uncertain](uncertain-webs.html) · [All chapters](index.html)

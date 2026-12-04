@@ -1,0 +1,200 @@
+---
+title: "09. When the food web is uncertain"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+vignette: >
+  %\VignetteIndexEntry{09. When the food web is uncertain}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Suppose we can estimate the number of species and feeding links in a patch
+more reliably than we can identify each diet. How much could predicted
+standing biomass vary across webs with those same counts? A structural model
+generates the feeding matrix. The biomass equations then act on the realised
+links. We can vary the network across simulations or hold one network fixed
+for a controlled comparison of rates.
+
+## Compare two ways to generate diets
+
+For $S$ species and $L$ directed feeding links, trophic connectance is
+$C=L/S^2$. The denominator includes the diagonal of the consumer-by-resource
+matrix. Connectance, ranks, and the niche coordinates below are dimensionless.
+Use six species and a target of six links, giving $C=1/6$.
+
+* **Cascade.** A species can feed only on lower-ranked species. Among those
+  candidates it draws each link independently with probability
+  $2CS/(S-1)$ for $S>1$. The highest possible connectance is
+  $(S-1)/(2S)$. Rank ordering excludes self-links and feeding cycles.
+* **Niche.** Species occupy random positions on a unit interval. Each consumer
+  eats the species inside one contiguous interval along that axis. For
+  $0<C<0.5$, its interval width is its niche position multiplied by a draw
+  from a beta distribution with shapes $1$ and $1/(2C)-1$. Its centre is
+  drawn uniformly between half the interval width and the consumer's niche
+  position. An interval can include the consumer itself. The smallest-ranked
+  species has zero feeding range. At $C=0$ either generator gives an edgeless
+  web.
+
+```{r individual-draws}
+library(endr)
+
+set.seed(42)
+cascade <- cascade_model(6, connectance = 1/6)
+set.seed(42)
+niche <- niche_model(6, connectance = 1/6)
+
+draw_summary <- function(A) {
+  c(links = sum(A), realised_connectance = mean(A), self_links = sum(diag(A)))
+}
+rbind(cascade = draw_summary(cascade), niche = draw_summary(niche))
+```
+
+Each function returns one logical matrix. With this seed the cascade draw
+has three links and the niche draw has seven, including two self-links.
+Both targeted six. These single draws illustrate the sampling variation
+that enters a model when the topology is unconstrained.
+
+## Compare webs with the same size and link count
+
+Use `food_web()` to request graphs satisfying a tolerance and ecological
+constraints. The following recipe asks for exactly six feeding links, a web
+that is connected when arrow direction is ignored, and no feeding cycles.
+A niche web with cannibalism would fail the cycle constraint. The generator
+retries draws when we build the model, up to `max_iterations`.
+
+```{r requests}
+web_recipe <- function(generator) {
+  network <- food_web(generator, n_species = 6, connectance = 1/6,
+                      tol_connectance = 0, reject_cycles = TRUE,
+                      reject_if_disconnected = TRUE, max_iterations = 4000)
+  default_model(network, mortality(0.03))
+}
+times <- seq(0, 5, by = 0.05)
+follow_web <- function(model) {
+  simulate_model(model, initial = 0.5, times = times, show_degenerated = FALSE)
+}
+```
+
+A connected six-species web requires at least five links. For a sparser
+target, set `reject_if_disconnected = FALSE` to allow separate groups and
+isolated species. `food_web("niche", ...)` can also target a positive
+integer `n_links` with an absolute `tol_links`. A zero-connectance request
+retains all species with no links when connectivity permits it.
+
+Start every population at 0.5 biomass units and give each the same background
+mortality of 0.03 per unit model time. Use the default growth, feeding, and
+trait prescriptions for every web. They allow producer identities and
+trophic-level-dependent body masses to change with the realised graph.
+Thus the variation across runs includes the effects of those ecological
+consequences of network structure.
+
+```{r ensemble}
+design <- expand.grid(generator = c("cascade", "niche"), seed = 1:4,
+                      stringsAsFactors = FALSE)
+models <- Map(function(generator, seed) build_model(web_recipe(generator), seed = seed),
+              design$generator, design$seed)
+runs <- lapply(models, follow_web)
+biomass <- vapply(runs, total_biomass, numeric(length(times)))
+data.frame(design,
+           links = vapply(models, function(m) sum(food_web_matrix(m)), numeric(1)),
+           producers = vapply(models, n_live, integer(1), "producers"),
+           biomass_at_5 = round(biomass[nrow(biomass), ], 3))
+```
+
+Read each line as the history of one patch. All eight start with total
+biomass 3. The shared axes let us compare how rapidly their biomass changes.
+
+```{r ensemble-figure, fig.width=6.8, fig.height=3.6, fig.cap="Four realised webs per generator, each with six species and six feeding links. Colours and line styles identify the four random seeds within each panel.", fig.alt="Eight trajectories start at three biomass units. By time five the four cascade webs range from 1.66 to 2.56. The niche webs span 1.16 to 2.86, with the second seed showing a shallow dip and recovery."}
+colours <- c("#0072B2", "#A44700", "#00775F", "#845284")
+titles <- c(cascade = "Cascade webs", niche = "Niche webs")
+old_par <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 0.6))
+for (generator in names(titles)) {
+  keep <- design$generator == generator
+  matplot(times, biomass[, keep], type = "l", lty = 1:4, col = colours,
+          lwd = 2, ylim = range(biomass), xlab = "Model time",
+          ylab = "Total biomass (units)", main = titles[[generator]])
+  if (generator == "cascade") {
+    legend("bottomleft", paste("Seed", 1:4), lty = 1:4, col = colours,
+           lwd = 2, bty = "n", cex = 0.8)
+  }
+}
+par(old_par)
+```
+
+All four cascade webs have two producers, yet their trajectories spread
+apart over time. Link count and producer count leave room for different
+diets and chains of energy transfer. In the niche panel the web from seed 2
+recovers some biomass after an early dip, while the web from seed 4 keeps
+losing biomass throughout the five time units. Estimating an expected
+difference between generators would require more independent draws.
+
+## Change a rate on one realised network
+
+Now take the niche web from seed 3. Compare mortality rates of 0.03 and
+0.15 on precisely that web. `model_recipe()` recovers a reusable recipe
+with its random network fixed as the realised matrix. Check equality of
+the matrices before attributing a difference in biomass to mortality.
+
+```{r frozen-comparison}
+chosen <- with(design, which(generator == "niche" & seed == 3))
+original <- models[[chosen]]
+fixed <- model_recipe(original)
+high_loss <- build_model(replace_component(fixed, mortality(0.15)))
+stopifnot(identical(food_web_matrix(original), food_web_matrix(high_loss)))
+
+paired <- cbind(original = biomass[, chosen],
+                high_mortality = total_biomass(follow_web(high_loss)))
+round(paired[nrow(paired), ], 3)
+```
+
+```{r frozen-mortality-figure, fig.width=6.1, fig.height=3.3, fig.cap="Two mortality rates on the same realised niche web (seed 3). The original line repeats the seed 3 trajectory from the niche panel above.", fig.alt="Both runs start at three biomass units. Biomass drops faster under higher mortality, reaching 1.26 at time five compared with 1.75 under the original mortality."}
+matplot(times, paired, type = "l", lty = c(3, 1), lwd = 2,
+        col = c(colours[3], "#333333"), xlab = "Model time",
+        ylab = "Total biomass (units)")
+legend("topright", legend = c("0.03 (original)", "0.15 (higher)"),
+       title = "Mortality per unit time", lty = c(3, 1),
+       col = c(colours[3], "#333333"), lwd = 2, bty = "n")
+```
+
+Raising mortality by 0.12 per unit time adds an initial loss of
+$0.12\times 3=0.36$ biomass units per unit time across the six species.
+By time 1 the higher-mortality run has about 0.25 fewer biomass units.
+By time 5 the gap has grown to about 0.50 (1.75 versus 1.26). Both runs
+have the same diets, so the gap measures the community response to the
+changed mortality rate on this web. To draw further webs from the original
+specification, use `model_recipe(original, freeze_random = FALSE)` and
+build with a new seed. A seed passed to `build_model()` scopes the web and
+layer draws to that build.
+
+## Sample a non-trophic link on a measured web
+
+Return to the two producers and their grazers. The three feeding links are
+known, but which producer provides refuge is uncertain. A layer's
+`connectance` specifies a fraction of **ecologically eligible links**.
+For a directed refuge layer, the actor must be a producer and the recipient
+must be prey, with self-links excluded. In this web, kelp and alga can each
+shelter the other.
+
+```{r layer-connectance}
+labels <- c("alga", "kelp", "snail", "limpet")
+feeding <- food_web(list(snail = "alga", limpet = c("alga", "kelp")))
+habitat <- build_model(default_model(species(labels), feeding,
+                                     refuge_layer(connectance = 0.5, symmetric = FALSE)),
+                       seed = 3)
+eligible <- potential_links(habitat, "refuge")
+realised <- layer_links(habitat, "refuge")
+c(feeding_connectance = sum(food_web_matrix(habitat)) / length(labels)^2,
+  possible_refuges = sum(eligible), realised_refuges = sum(realised),
+  refuge_connectance = sum(realised) / sum(eligible))
+```
+
+Three feeding links among 16 matrix entries give trophic connectance
+0.1875. One realised refuge link among two eligible arrows gives refuge
+connectance 0.5. For a symmetric layer, draws come from eligible
+reciprocal pairs and each selected pair adds two directed links.
+`model_recipe(habitat)` fixes the sampled refuge as well, so the same
+sheltering relationship can be reused when comparing its intensity.
+
+[Previous: Reading community change](community-change.html) ·
+[Next: Building and revising model recipes](model-recipes.html) · [All chapters](index.html)

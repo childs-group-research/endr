@@ -1,3 +1,5 @@
-# R package vignettes
+# The endr field guide
 
-[A producer and its grazer](alga-grazer.Rmd) builds the same food web with `+` and `|>`, runs the model and plots both biomasses. Use `devtools::build_vignettes()` to render it, or run the [example script](../inst/examples/alga-grazer.R) in an R session with endr installed. The [Julia reference case](../tests/testthat/fixtures/alga-grazer/README.md) documents the trajectory used in the regression test.
+The [ordered reading list](../README.md#a-field-guide-to-ecological-network-dynamics) links the ten walkthroughs and model reference. From the package root, run `devtools::install(build_vignettes = TRUE)`, then `vignette(package = "endr")` to view the rendered guide.
+
+Each article runs independently against the installed package. Chapter 01 reads the [installed alga–grazer example](../inst/examples/alga-grazer.R), which is also checked against the [reference trajectory](../tests/testthat/fixtures/alga-grazer/README.md). Use `devtools::check(vignettes = TRUE)` to build and check the collection.

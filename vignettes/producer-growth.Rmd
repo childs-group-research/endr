@@ -1,0 +1,305 @@
+---
+title: "04. What limits producer growth?"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+    fig_caption: true
+vignette: >
+  %\VignetteIndexEntry{04. What limits producer growth?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Would an algal bed produce more biomass if we removed a competitor or added
+phosphorus? The first question can be answered with a crowding coefficient.
+The second needs a nutrient pool that producers deplete and the environment
+replenishes. We will start with the alga and kelp, then isolate the alga to
+see what its biomass tells us about the pool.
+
+## When a neighbour counts towards carrying capacity
+
+Suppose an alga and a kelp share growing space. In the logistic model, the
+density-regulated growth contribution of producer $i$ before grazing,
+metabolism and mortality is
+
+$$
+G_i=r_i B_i \left(1-\frac{\sum_{j\in\mathcal P}\beta_{ij} B_j}{K_i}\right).
+$$
+
+$\mathcal P$ is the set of producers. $B_i$ is biomass in units $U$ (for
+example, grams of carbon per square metre), $r_i$ is growth per unit biomass
+per unit time, and $K_i$ has units $U$. The sum is weighted biomass measured
+from the perspective of **the producer in row $i$**. The dimensionless
+coefficient $\beta_{ij}$ determines how strongly column $j$ crowds it.
+For $r$ or $K$, a scalar supplies all producers and a named vector can give
+each producer its own value. In a mixed food web, an unnamed vector must
+span all species in model order, with zeros for the consumers. The realised
+competition matrix is species by species, with effects confined to producer
+pairs. By default each producer crowds itself with weight 1 and other
+producers have weight 0.
+
+```{r crowding}
+library(endr)
+
+producers <- c("alga", "kelp")
+logistic_bed <- function(neighbour_weight) {
+  crowding <- producers_competition(diagonal = 1, off_diagonal = neighbour_weight)
+  build_model(default_model(
+    species(producers), food_web(list(alga = character(), kelp = character())),
+    logistic_growth(growth_rate = 1, carrying_capacity = 1,
+                    producers_competition = crowding)
+  ))
+}
+bed <- logistic_bed(0.5)
+beta <- as.matrix(model_property(bed, "producers.competition.matrix"))
+B <- c(alga = 0.4, kelp = 0.2)
+weighted_biomass <- as.vector(beta %*% B)
+data.frame(biomass = B, crowding = weighted_biomass,
+           production = bed$growth_rate * B * (1 - weighted_biomass / bed$carrying_capacity))
+```
+
+From the alga's perspective, 0.2 units of kelp add 0.1 units of effective
+crowding. The alga produces 0.20 biomass units per unit time. With only
+self-crowding it would produce $0.4(1-0.4)=0.24$. The kelp experiences a
+different total crowding pressure even though the coefficients are symmetric.
+If the weighted biomass exceeds a producer's carrying capacity, its
+logistic contribution becomes negative.
+
+Grow both producers for 20 time units. In the control, each producer only
+crowds itself. In the second bed, the two species also crowd each other.
+Both start from the same census and both retain $K=1$.
+
+```{r logistic-trajectories, fig.width=6.5, fig.height=3.5, fig.cap="Alga and kelp in beds with the same carrying capacities. The left bed has self-crowding alone. In the right bed, one unit of neighbour biomass counts as half a unit of the focal producer's biomass.", fig.alt="Without neighbour crowding both populations rise towards one. With neighbour crowding the alga peaks first and then declines a little as the kelp catches up. Both approach two-thirds."}
+times <- seq(0, 20, by = 0.2)
+beds <- list("Self-crowding" = logistic_bed(0), "With neighbours" = bed)
+old <- par(mfrow = c(1, 2), mar = c(4.1, 4.1, 1.8, 0.6))
+for (treatment in names(beds)) {
+  run_bed <- simulate_model(beds[[treatment]], initial = B, times = times,
+                            show_degenerated = FALSE)
+  matplot(times, biomass_matrix(run_bed), type = "l", lty = 1:2, lwd = 2,
+          col = c("#007F67", "#614896"), ylim = c(0, 1), main = treatment,
+          xlab = "Model time", ylab = "Producer biomass (U)")
+}
+legend("bottomright", producers, col = c("#007F67", "#614896"), lty = 1:2,
+       lwd = 2, bty = "n")
+par(old)
+```
+
+In the control, each species can approach its own carrying capacity of 1.
+With neighbours, the alga starts ahead and overshoots its eventual biomass
+as the kelp catches up. At coexistence each producer has biomass $b$ and
+its growth stops when $b+0.5b=1$, giving $b=2/3$. By time 20 both are
+within 0.001 biomass units of that value.
+
+## When growth draws on an environmental pool
+
+In a flow-through microcosm, new medium brings in dissolved nutrients. Here
+we replace logistic growth with `nutrient_intake()`. Each producer uses every
+nutrient pool. Under Liebig's law of the minimum, its least saturated
+requirement determines production.
+
+$$
+v_{i\ell}=\frac{N_\ell}{N_\ell+k_{i\ell}}, \qquad
+G_i=r_i B_i\min_\ell v_{i\ell}, \qquad
+\frac{dN_\ell}{dt}=D_\ell(s_\ell-N_\ell)-\sum_{i\in\mathcal P}q_{i\ell}G_i .
+$$
+
+The saturation $v_{i\ell}$ lies between zero and one. The model uses zero when
+both $N_\ell$ and $k_{i\ell}$ are zero. $G_i$ is gross biomass production
+per time. A producer takes up $q_{i\ell}G_i$ from pool $\ell$, including when
+another nutrient limits its growth. The environmental input can become a
+loss if the pool rises above the concentration of the incoming medium.
+
+| Quantity | R argument | Units and input shape |
+|---|---|---|
+| Available nutrient $N_\ell$ | `nutrients` in `simulate_model()` | One initial concentration per nutrient in its own unit $V_\ell$, for example mg nitrogen per litre. |
+| Supply concentration $s_\ell$ | `supply` | Scalar or one value per nutrient, in $V_\ell$. |
+| Turnover $D_\ell$ | `turnover` | Scalar or one value per nutrient, in inverse model time. |
+| Half-saturation $k_{i\ell}$ | `half_saturation` | Scalar or producer-by-nutrient matrix, in $V_\ell$. At $N_\ell=k_{i\ell}>0$, saturation is one half. |
+| Nutrient demand $q_{i\ell}$ | `concentration` | Scalar or producer-by-nutrient matrix, in $V_\ell/U$. Converts new biomass to draw on the pool. |
+
+### A positive equilibrium we can predict
+
+Grow the alga alone with nitrogen. Set metabolic losses to zero and use an
+instantaneous per-capita mortality rate $d=0.5$ per unit time.
+At positive equilibrium, production replaces mortality, so
+$rN^*/(N^*+k)=d$. Balancing environmental supply against uptake then gives
+
+$$
+N^*=\frac{dk}{r-d},\qquad B^*=\frac{D(s-N^*)}{qd}.
+$$
+
+This requires $r>d>0$, positive $k,D,q$, and $s>N^*$. Choose $r=k=1$,
+$s=5$, $D=0.25$, and $q=0.1$. The alga should draw nitrogen down to
+$N^*=1$. At that concentration the environment replaces one nitrogen unit per
+time, supporting $B^*=20$ units of algal biomass. Mortality removes biomass
+from the system without recycling it into the nutrient pool.
+[Equilibrium example in the pinned Julia release](https://github.com/econetoolbox/EcologicalNetworksDynamics.jl/blob/v0.3.2/test/exp/1nutrient1producer.jl)
+
+```{r nitrogen}
+alga_web <- food_web(list(alga = character()))
+microcosm <- function(growth) {
+  build_model(model_spec(alga_web, growth, linear_response(efficiency = 1),
+                         metabolism(0), mortality(0.5)))
+}
+nitrogen <- nutrient_intake("N", growth_rate = 1, half_saturation = 1,
+                            supply = 5, turnover = 0.25, concentration = 0.1)
+run <- simulate_model(microcosm(nitrogen), initial = c(alga = 1),
+                      nutrients = c(N = 5), times = seq(0, 100, by = 0.5))
+alga <- biomass_matrix(run)[, "alga"]
+N <- nutrient_matrix(run)[, "N"]
+round(c(alga = tail(alga, 1), N = tail(N, 1)), 4)
+```
+
+```{r verify-equilibrium, include=FALSE}
+stopifnot(abs(tail(alga, 1) - 20) < 1e-4, abs(tail(N, 1) - 1) < 1e-4)
+```
+
+The linear feeding component completes the recipe. With no feeding links
+its flux is zero. `initial` sets species biomass and `nutrients` independently
+sets the environmental pools. Use the two matrix accessors to keep their
+units separate. The first observations catch the transient that a single
+endpoint would hide.
+
+```{r nitrogen-plot, fig.width=6.4, fig.height=3.4, fig.cap="The alga draws down available nitrogen as it grows. Dashed lines show the equilibrium predicted from the two balances.", fig.alt="Algal biomass approaches 20 while nitrogen approaches 1, plotted on separate axes."}
+old <- par(mfrow = c(1, 2), mar = c(4.1, 4.0, 1.0, 0.6))
+plot(run$time, alga, type = "l", lwd = 2, col = "#007F67",
+     xlab = "Model time", ylab = "Algal biomass (U)")
+abline(h = 20, lty = 2)
+plot(run$time, N, type = "l", lwd = 2, col = "#614896",
+     xlab = "Model time", ylab = "Nitrogen (pool units)")
+abline(h = 1, lty = 2)
+par(old)
+```
+
+The alga briefly overshoots 20 while the nutrient pool falls below 1.
+Below that break-even concentration, mortality exceeds production. Algal
+biomass falls, uptake eases, and nitrogen returns towards its equilibrium.
+
+### A second nutrient can change the sign of growth
+
+Give the same alga a phosphorus requirement. The matrices below have one
+producer row and two nutrient columns. Compare two initial phosphorus levels,
+keeping initial nitrogen, algal biomass, and the incoming medium identical.
+
+```{r phosphorus}
+pools <- c("N", "P")
+axes <- list("alga", pools)
+two_pools <- microcosm(nutrient_intake(
+  pools, growth_rate = 1, turnover = 0.25, supply = c(N = 5, P = 0.25),
+  half_saturation = matrix(c(1, 1), 1, dimnames = axes),
+  concentration = matrix(c(0.1, 0.02), 1, dimnames = axes)
+))
+times <- seq(0, 20, by = 0.1)
+initial_P <- c(0.25, 2)
+vessels <- lapply(initial_P, function(p) {
+  simulate_model(two_pools, initial = c(alga = 1), times = times,
+                 nutrients = c(N = 5, P = p))
+})
+algal_biomass <- vapply(vessels, function(run) biomass_matrix(run)[, "alga"], times)
+phosphorus <- vapply(vessels, function(run) nutrient_matrix(run)[, "P"], times)
+data.frame(initial_P, alga_at_time_1 = algal_biomass[times == 1, ])
+```
+
+Nitrogen starts at $5/(5+1)=0.83$ saturation in both vessels. In the
+low-phosphorus vessel, phosphorus saturation is only $0.25/1.25=0.20$,
+below the 0.5 needed to cover mortality. Algal biomass falls to about 0.74.
+The larger initial phosphorus pool raises saturation to $2/3$ and biomass
+reaches about 1.15. This early gain follows from the phosphorus already
+present at time zero. Both vessels receive the same phosphorus supply.
+
+```{r phosphorus-trajectories, fig.width=6.5, fig.height=3.5, fig.cap="Algal biomass and available phosphorus in two vessels with the same inflow. Line styles identify the initial phosphorus pool in both panels. The horizontal dotted line marks the phosphorus level at which production balances mortality when nitrogen is abundant.", fig.alt="With little initial phosphorus algal biomass declines throughout. In the phosphorus-enriched vessel biomass rises to about 1.31, then falls as phosphorus drops below one. Both phosphorus pools approach the inflow concentration of 0.25."}
+old <- par(mfrow = c(1, 2), mar = c(4.1, 4.1, 1.0, 0.6))
+cols <- c("#007F67", "#614896")
+matplot(times, algal_biomass, type = "l", lty = 1:2, lwd = 2, col = cols,
+        xlab = "Model time", ylab = "Algal biomass (U)")
+matplot(times, phosphorus, type = "l", lty = 1:2, lwd = 2, col = cols,
+        xlab = "Model time", ylab = "Phosphorus (pool units)")
+abline(h = 1, lty = 3)
+legend("topright", paste("Initial P =", initial_P), col = cols,
+       lty = 1:2, lwd = 2, bty = "n", cex = 0.8)
+par(old)
+```
+
+The enriched alga peaks near 1.31 biomass units at time 3.2. By then the
+initial phosphorus pulse has fallen to the break-even concentration of 1.
+The low inflow concentration of 0.25 eventually leaves both populations
+losing biomass, even though nitrogen remains abundant.
+
+## Put the grazer back
+
+Would one observation of growth and grazing tell us which of these models
+we were watching? Start the alga at 0.5 and the grazer at 0.1 biomass units.
+In the logistic model the alga starts at half its carrying capacity.
+In the nutrient model it starts at half saturation for nitrogen. Both produce
+0.25 biomass units per unit time. Give each grazer the same initial removal
+of 0.08, assimilation efficiency of 0.5 and metabolic rate of 0.2. All six
+communities now start with the same biomass *and* the same initial slopes.
+
+Here the classic grazer has a Hill exponent of 2, so grazing falls more
+steeply at low prey biomass than for the exponent-1 bioenergetic grazer.
+We set its attack coefficient to 6.4 to retain the initial match.
+[Chapter 03](consumer-feeding.html) shows what happens when the two
+saturating responses have the same exponent and match over the whole curve.
+
+<details>
+<summary>Show the six recipes and their shared starting conditions</summary>
+
+```{r six-recipes}
+pair <- model_spec(species(c("alga", "grazer")), food_web(list(grazer = "alga")),
+                   metabolism(c(alga = 0, grazer = 0.2)), mortality(0))
+growth <- list(
+  Logistic = logistic_growth(growth_rate = 1, carrying_capacity = 1),
+  Nutrient = nutrient_intake("N", growth_rate = 1, half_saturation = 0.5,
+                            turnover = 0.25, supply = 1, concentration = 0.5)
+)
+feeding <- list(
+  Bioenergetic = bioenergetic_response(maximum_consumption = 4,
+    half_saturation_density = 0.5, hill_exponent = 1, efficiency = 0.5),
+  Classic = classic_response(body_mass = 1, attack_rate = 6.4,
+    handling_time = 0.625, hill_exponent = 2, efficiency = 0.5),
+  Linear = linear_response(consumption_rate = 1.6, efficiency = 0.5)
+)
+pair_times <- seq(0, 20, by = 0.1)
+pair_runs <- list()
+for (g in names(growth)) {
+  initial_N <- if (g == "Nutrient") c(N = 0.5) else NULL
+  pair_runs[[g]] <- lapply(feeding, function(f) {
+    simulate_model(pair + growth[[g]] + f, initial = c(alga = 0.5, grazer = 0.1),
+                   nutrients = initial_N, times = pair_times)
+  })
+}
+```
+
+</details>
+
+```{r six-trajectories, echo=FALSE, fig.width=6.8, fig.height=4.8, fig.cap="One feeding observation, six possible futures. Rows select the growth law and columns select the feeding law. Each panel shows algal biomass (solid green) and grazer biomass (dashed purple) on the same scales.", fig.alt="Six panels start at the same two biomasses. Nutrient-fed algae have larger first peaks than their logistic counterparts. The deepest algal trough follows the largest biomass pulse, under nutrient growth and bioenergetic feeding."}
+old <- par(mfrow = c(2, 3), mar = c(2.1, 2.8, 1.8, 0.4),
+           oma = c(1.5, 1.8, 0, 0), mgp = c(1.6, 0.45, 0), tcl = -0.23)
+for (g in names(growth)) {
+  for (f in names(feeding)) {
+    B <- biomass_matrix(pair_runs[[g]][[f]], c("alga", "grazer"))
+    matplot(pair_times, B, type = "l", col = c("#007F67", "#67458B"),
+            lwd = 2, lty = 1:2, ylim = c(0, 1.5), xlab = "", ylab = "",
+            main = if (g == "Logistic") f else "")
+    if (f == "Bioenergetic") mtext(g, side = 2, line = 1.85, font = 2)
+    if (g == "Logistic" && f == "Linear") {
+      legend("topright", c("Alga", "Grazer"), col = c("#007F67", "#67458B"),
+             lwd = 2, lty = 1:2, bty = "n")
+    }
+  }
+}
+mtext("Model time", side = 1, outer = TRUE, line = 0.15)
+mtext("Population biomass (U)", side = 2, outer = TRUE, line = 0.4)
+par(old)
+```
+
+Read down a column to change only the producer's growth law. In the
+bioenergetic column the first algal peak climbs from 0.74 under logistic
+growth to 1.34 with nutrient uptake. The larger food pulse supports a
+larger grazer peak, followed by a deeper algal trough. Now read across the
+logistic row. At time 10, 0.062 units of alga remain under bioenergetic
+feeding, 0.267 under classic feeding and 0.196 under linear feeding.
+The single starting observation concealed all three outcomes.
+
+[Previous: How consumers feed](consumer-feeding.html) · [Next: Body size, metabolism, and temperature](traits-temperature.html) · [All chapters](index.html)

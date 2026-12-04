@@ -6,8 +6,27 @@
 \alias{endr-package}
 \title{endr: Ecological Network Dynamics in R}
 \description{
-Build ecological model specifications from reusable components and inspect named food webs as sparse consumer-by-resource matrices. Implements the first components of a standalone R port of the Julia package 'EcologicalNetworksDynamics.jl'.
+Build and simulate ecological communities from food webs, producer growth laws, and consumer feeding responses. Model nutrient limitation, body-mass and temperature scaling, non-trophic interactions, and disturbances. Inspect biomass trajectories, extinctions, and changes in community structure. Implements models from the Julia package 'EcologicalNetworksDynamics.jl' using R solvers.
 }
+\section{Ecological modelling field guide}{
+
+Open \code{vignette("alga-grazer", package = "endr")} for the first walkthrough or
+\code{vignette(package = "endr")} for the installed collection.
+\enumerate{
+\item \href{../doc/alga-grazer.html}{A producer and its grazer}
+\item \href{../doc/food-web-data.html}{Building a food web from ecological data}
+\item \href{../doc/consumer-feeding.html}{How consumers feed}
+\item \href{../doc/producer-growth.html}{What limits producer growth?}
+\item \href{../doc/traits-temperature.html}{Body size, metabolism, and temperature}
+\item \href{../doc/interaction-layers.html}{Interactions beyond feeding}
+\item \href{../doc/disturbance-extinction.html}{Disturbance, extinction, and recovery}
+\item \href{../doc/community-change.html}{Reading community change}
+\item \href{../doc/uncertain-webs.html}{When the food web is uncertain}
+\item \href{../doc/model-recipes.html}{Building and revising model recipes}
+\item \href{../doc/model-reference.html}{Model and function reference}
+}
+}
+
 \author{
 \strong{Maintainer}: Package Maintainer \email{maintainer@example.invalid}
 

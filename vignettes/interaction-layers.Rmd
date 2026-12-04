@@ -1,0 +1,217 @@
+---
+title: "06. Interactions beyond feeding"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+    fig_caption: true
+vignette: >
+  %\VignetteIndexEntry{06. Interactions beyond feeding}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Could kelp protect an alga from a limpet and, in doing so, increase grazing on
+the kelp itself? Both species sit on the limpet's menu. Shelter changes how
+easily the limpet can attack one prey and how much time it has left for the
+other. Here we compare shelter with three other ways species affect one
+another alongside feeding.
+
+## A common control
+
+The snail eats the alga, and the limpet eats both the alga and kelp. Give the
+producers logistic growth and the grazers classic feeding with attack rates
+and handling times. These are the growth and feeding laws supported together
+with full non-trophic interaction layers in this port of Julia v0.3.2. The
+restriction describes the combinations implemented in the package. Space
+competition and facilitation enter the production budget, while shelter and
+interference modify terms in the classic feeding equation. The same
+unmodified laws must run in the control for us to attribute differences to
+a layer.
+[Model of non-trophic interactions, Miele et al. (2019)](https://doi.org/10.1371/journal.pcbi.1007269)
+
+```{r layer-models}
+library(endr)
+
+labels <- c("alga", "kelp", "snail", "limpet")
+habitat <- species(labels) +
+  food_web(list(snail = "alga", limpet = c("alga", "kelp")))
+base <- model_spec(habitat, body_mass(z = 10), metabolic_class("all_invertebrates"),
+                   logistic_growth(), classic_response(),
+                   metabolism("miele2019"), mortality(0))
+layers <- list(
+  competition = competition_layer(list(kelp = "alga"), intensity = 0.5),
+  facilitation = facilitation_layer(list(limpet = "alga"), intensity = 0.5),
+  interference = interference_layer(list(snail = "limpet"), intensity = 0.5),
+  refuge = refuge_layer(list(kelp = "alga"), intensity = 0.5)
+)
+models <- c(list(control = build_model(base)),
+            lapply(layers, function(layer) build_model(base + layer)))
+```
+
+Each list entry gives an **actor** as its name and its **recipient** as its
+value. In the refuge treatment, kelp shelters the alga. Each treatment here
+has one directed link.
+Several layers can be supplied together when the question calls for
+simultaneous effects.
+
+## Which links could occur?
+
+The feeding web determines eligibility. A layer excludes self-links.
+Producers may compete with another producer for space. Any species may
+facilitate a producer. Two consumers qualify for interference if they share
+at least one prey. A producer may shelter any species that has a predator.
+Being eligible leaves open whether the interaction occurs in a particular
+habitat. Count possible links, then read back the observed link in each
+treatment.
+
+```{r layer-links}
+inventory <- lapply(names(layers), function(id) {
+  eligible <- as.matrix(potential_links(models$control, id))
+  realised <- as.matrix(layer_links(models[[id]], id))
+  edge <- which(realised, arr.ind = TRUE)
+  data.frame(layer = id, possible = sum(eligible), realised = sum(realised),
+             actor = rownames(realised)[edge[, 1]],
+             recipient = colnames(realised)[edge[, 2]])
+})
+knitr::kable(do.call(rbind, inventory))
+```
+
+Let $L^{(m)}_{ki}=1$ if actor $k$ occupies a link into recipient $i$ in
+layer $m$. A realised matrix has one row and one column per species. A
+single nonnegative intensity $I_m$ scales the total actor biomass reaching
+each recipient. With the built-in effects, $I_m$ has units of inverse
+biomass and the resulting exposure is dimensionless,
+
+$$
+u^{(m)}_i=I_m\sum_k L^{(m)}_{ki}B_k .
+$$
+
+Use the current actor biomasses $B_k$ at each instant. For example, if kelp
+starts at 0.70 biomass units and its intensity is 0.5 per biomass unit,
+the alga's initial exposure to the kelp is 0.35 in the refuge treatment.
+
+## How the four effects enter the equations
+
+**Refuge.** A sheltered prey $j$ has modified attack coefficient
+$\widetilde a_{ij}=a_{ij}/(1+u_j^{(\mathrm{ref})})$ for each of its consumers
+$i$. At the start, each attack coefficient on the alga falls to $1/1.35$,
+or 74% of its unprotected value. A zero attack rate stays zero. The modified coefficient
+also enters the handling term in the denominator below. The limpet can spend
+more time grazing on kelp as the alga gains protection.
+
+**Interference.** A competitor can interrupt a grazer even while it feeds
+on another prey. The snail shares the alga with the limpet. At the snail's
+initial biomass of 0.12, its contribution to the limpet's denominator is
+$u_\mathrm{limpet}^{(\mathrm{int})}=0.5(0.12)=0.06$. This adds to the
+intraspecific effect $c_iB_i$ of the grazer's own biomass ($c_i=0$ here).
+With either or both feeding layers, write gross removal of prey $j$ by
+grazer $i$ as
+
+$$
+D_i=1+c_iB_i+u_i^{(\mathrm{int})}+
+             \sum_{k\in R_i}w_{ik}\widetilde a_{ik}\tau_{ik}B_k^h,\qquad
+Q_{ij}=\frac{B_i w_{ij}\widetilde a_{ij}B_j^h}{M_i D_i}.
+$$
+
+$R_i$ is the grazer's set of prey, $w_{ij}$ is diet preference, $\tau_{ij}$
+is handling time, $h$ is the Hill exponent (2 here), and $M_i$ is individual
+body mass. The denominator $D_i$ is dimensionless. $Q_{ij}$ measures biomass
+per time, and a fraction $e_{ij}$ of it becomes grazer biomass. An absent
+layer has zero exposure. [Feeding parameters and units](consumer-feeding.html)
+
+**Facilitation.** The limpet may improve algal growing conditions even while
+it grazes. In its facilitation treatment, replace $r_i$ in logistic growth by
+$r_i(1+u_i^{(\mathrm{fac})})$. At an initial limpet biomass of 0.18, the
+alga's growth coefficient rises by 9%. This increases initial production
+because the alga starts below capacity.
+
+**Competition for space.** First calculate the subtotal of production,
+assimilated feeding gains and metabolic losses,
+$g_i=G_i+\sum_j e_{ij}Q_{ij}-x_i B_i$. For a producer with $g_i>0$,
+the default effect replaces that subtotal by
+$\max(0,g_i(1-u_i^{(\mathrm{comp})}))$. At zero or negative $g_i$ it keeps
+the original value. Losses to predators and background mortality are
+subtracted afterwards. In the kelp-to-alga treatment the initial 0.35
+exposure leaves the alga with 65% of its positive subtotal before grazing.
+Logistic crowding has a different location in this calculation. Its
+$\beta_{ij}$ weights the neighbour's biomass inside $G_i$, with the
+**recipient in the row**. The layer has the **actor in the row** and acts on
+the subtotal. [Logistic growth and crowding](producer-growth.html)
+
+## Compare each treatment with the same starting community
+
+Start all five communities with the same four biomasses. Save observations
+every 0.05 model time units so we can compare the immediate response with
+what happens after the grazers have had time to grow.
+
+```{r layer-outcomes}
+initial <- c(alga = 0.54, kelp = 0.70, snail = 0.12, limpet = 0.18)
+times <- seq(0, 12, by = 0.05)
+trajectories <- lapply(models, function(model) {
+  biomass_matrix(simulate_model(model, initial, times))
+})
+early <- t(vapply(trajectories, function(b) b[match(0.25, times), ], initial))
+knitr::kable(early, digits = 5, caption = "Biomass after 0.25 model time units.")
+```
+
+Space competition gives the largest early change in algal biomass, from
+0.5620 in the control to 0.5407. Facilitation increases it to 0.5675.
+Interference reduces limpet biomass slightly, from 0.18964 to 0.18948.
+Follow the **recipient** of each interaction for the next twelve time units.
+Three panels follow the alga. The interference panel follows the limpet
+whose feeding the snail interrupts.
+
+```{r layer-trajectories, fig.width=6.7, fig.height=5.4, fig.cap="Biomass of the species receiving each interaction. Each solid line includes the named layer. The dashed line follows the same species in the layer-free control. All panels use the same time and biomass scales.", fig.alt="Space competition flattens the alga's early peak. Facilitation and refuge both raise and prolong it. The limpet peaks a little later and lower under interference."}
+recipient <- c(competition = "alga", facilitation = "alga",
+               interference = "limpet", refuge = "alga")
+titles <- c(competition = "Competition for space", facilitation = "Facilitation",
+            interference = "Interference", refuge = "Refuge")
+settings <- par(mfrow = c(2, 2), mar = c(3.3, 3.6, 1.8, 0.6),
+                mgp = c(2.2, 0.7, 0))
+for (id in names(recipient)) {
+  sp <- recipient[[id]]
+  plot(times, trajectories[[id]][, sp], type = "l", lwd = 2.5, col = "#007F67",
+       ylim = c(0, 0.85), xlab = "Model time", ylab = paste(sp, "biomass (U)"),
+       main = titles[[id]])
+  lines(times, trajectories$control[, sp], lty = 2, lwd = 1.8, col = "#444444")
+  if (id == "competition") {
+    legend("topright", c("With layer", "Control"), col = c("#007F67", "#444444"),
+           lty = 1:2, lwd = c(2.5, 1.8), bty = "n", cex = 0.85)
+  }
+}
+par(settings)
+```
+
+In the control, the alga rises from 0.54 to a peak near 0.62. With kelp
+competing for space its early peak barely exceeds its starting biomass.
+Facilitation and refuge each lift the peak to about 0.66. The curves look
+similar even though facilitation increases production and refuge reduces
+grazing. Interference delays the limpet peak by about half a time unit.
+By time 12 the limpet has slightly more biomass than in the control, even
+though the snail's direct effect is always to impede its feeding.
+
+## Does providing refuge cost the kelp biomass?
+
+Kelp shelters the alga, yet the limpet feeds on both. Subtract the control
+from the refuge run at each date to see when the two producers benefit
+and when they lose biomass relative to the same web without shelter.
+
+```{r refuge-plot, fig.width=6.2, fig.height=3.6, fig.cap="Producer biomass in the refuge run minus biomass in the layer-free control at each date. The dotted zero line marks agreement with the control.", fig.alt="The sheltered alga stays above the control after time zero. Kelp initially falls below the control, rises above it around time five and is below it again by time twelve."}
+producers <- c("alga", "kelp")
+effect <- trajectories$refuge[, producers] - trajectories$control[, producers]
+matplot(times, effect, type = "l", lty = 1:2, lwd = 2,
+        col = c("#007F67", "#614896"), xlab = "Model time",
+        ylab = "Biomass difference from control (U)")
+abline(h = 0, col = "grey65", lty = 3)
+legend("topleft", producers, col = c("#007F67", "#614896"), lty = 1:2,
+       lwd = 2, bty = "n")
+```
+
+The sheltered alga has about 0.00436 extra biomass units by time 0.25 and
+kelp has about 0.00204 fewer. Protection initially leaves more of the
+limpet's feeding time available for kelp. By time 6, kelp has about
+0.012 *more* biomass than in the control. The refuge link stays the same
+throughout. Once grazer and prey biomasses have changed, the net effect
+on the provider can change sign.
+
+[Previous: Body size, metabolism, and temperature](traits-temperature.html) · [Next: Disturbance, extinction, and recovery](disturbance-extinction.html) · [All chapters](index.html)

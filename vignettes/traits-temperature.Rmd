@@ -1,0 +1,207 @@
+---
+title: "05. Body size, metabolism, and temperature"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+    fig_caption: true
+vignette: >
+  %\VignetteIndexEntry{05. Body size, metabolism, and temperature}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+If we warm the same algal bed by five degrees, should we expect more algal
+biomass? Faster algal growth, a lower carrying capacity and more active
+grazers could all operate at once. We will first calculate which coefficients
+move, then simulate the combined response.
+
+## From a food web to the mass of an individual
+
+Population biomass $B_i$ measures the stock of species $i$ in a community.
+Individual body mass $M_i$ characterises a typical organism in that
+population. Two populations can start with equal biomass while their
+individuals differ in size. In endr, `body_mass()` supplies a value used to
+calculate rates. `simulate_model(initial = ...)` supplies the stock on
+which those rates act.
+
+With no measurements of individual size, suppose each trophic step
+multiplies mass by $Z=10$. In this web, a producer has trophic level $L_i=1$
+and a consumer's level is one plus the mean trophic level of its prey.
+The estimate $M_i=Z^{L_i-1}$ expresses mass in units of a basal individual.
+Splitting a diet between two producers still leaves the limpet at level 2.
+The level calculation uses equal shares across listed prey. Measured masses
+can instead be supplied in a labelled species vector such as
+`body_mass(c(alga = 1, kelp = 4, snail = 8, limpet = 12))`.
+
+```{r traits}
+library(endr)
+
+labels <- c("alga", "kelp", "snail", "limpet")
+habitat <- species(labels) + food_web(list(snail = "alga", limpet = c("alga", "kelp")))
+traits <- body_mass(z = 10) + metabolic_class("all_invertebrates")
+at_temperature <- function(kelvin) {
+  build_model(default_model(habitat, traits, temperature(kelvin)))
+}
+cool <- at_temperature(293.15)
+warm <- at_temperature(298.15)
+data.frame(trophic_level = cool$trophic$levels, mass = cool$body_mass,
+           class = cool$metabolic_class)
+```
+
+Both grazers are invertebrates in this example. The preset applies the
+producer class to alga and kelp. A named `metabolic_class()` vector can also
+distinguish invertebrate and vertebrate ectotherm consumers where their rate
+coefficients differ.
+
+## From mass and temperature to a rate
+
+A node parameter, such as producer growth rate, can depend on one
+individual's mass. A link parameter, such as attack rate, can also depend on
+the prey. For metabolic class $g(i)$, the two allometries take the forms
+
+$$
+v_i=a_{g(i)}M_i^{b_{g(i)}}\Theta(E,T),\qquad
+v_{ij}=a_{g(i)}M_i^{b_{g(i)}}M_j^{c_{g(j)}}\Theta(E,T).
+$$
+
+The prefactor $a$ sets the scale of the parameter at a unit mass. The
+dimensionless exponents $b$ and $c$ describe how the parameter changes with
+source and resource mass. The prefactor has the units needed to yield $v$
+after mass scaling, so using a measured mass vector requires coefficients
+calibrated to the same mass unit. For example, the temperature-independent
+`growth_rate(allometry(producer = c(a = 1, b = -0.25)))` gives producers a
+lower per-capita growth rate as individual mass increases. A node recipe
+realises a species vector and a link recipe realises a consumer-by-resource
+matrix on the existing links.
+
+For a temperature-dependent recipe in endr,
+
+$$
+\Theta(E,T)=\exp\!\left[\frac{E}{k_{\mathrm B}}
+\left(\frac{1}{T}-\frac{1}{T_0}\right)\right],\qquad T_0=293.15\ \mathrm K.
+$$
+
+$T$ is a single constant environmental temperature in kelvins, $E$ is the
+**signed** activation energy in electron volts, and
+$k_{\mathrm B}=8.617\times 10^{-5}$ eV per kelvin. At 20 °C the multiplier is
+one. Warming increases a rate with negative $E$ in this convention. At fixed
+mass, a temperature-independent recipe uses $\Theta=1$.
+
+## Inspect the coefficients before comparing trajectories
+
+The two builds above share their web, mass assumptions and assembly policy.
+Including `temperature()` in `default_model()` selects classic feeding and
+the Binzer 2016 temperature-dependent presets for growth $r$, carrying
+capacity $K$, metabolism $x$, attack $a_{ij}$ and handling $\tau_{ij}$.
+Both builds use the same Hill exponent $h=2$.
+[Temperature scaling in food webs, Binzer et al. (2016)](https://doi.org/10.1111/gcb.13086)
+
+```{r coefficients}
+coefficients_at <- function(model) {
+  c(growth = model$growth_rate[["alga"]],
+    capacity = model$carrying_capacity[["alga"]],
+    metabolism = model$metabolism[["snail"]],
+    attack = model$attack_rate["snail", "alga"],
+    handling = model$handling_time["snail", "alga"])
+}
+ref <- coefficients_at(cool)
+hot <- coefficients_at(warm)
+signif(cbind(at_20_C = ref, at_25_C = hot, warm_to_cool = hot/ref), 4)
+```
+
+Let $U$ be population biomass units, $m$ individual mass units and $t_u$
+one model time unit. Growth and metabolism have units $1/t_u$, carrying
+capacity has units $U$, and classic attack and handling have units
+$m/(t_u U^h)$ and $t_u/m$. For these grazers the numerical mass is 10 at both
+temperatures. Algal growth scales up by about 1.75, but algal capacity falls
+from 3 to about 1.87. The snail's metabolic loss and attack coefficients
+increase, while its handling time decreases.
+
+It matters whether you **selected the law** or asked the resolver to select
+it. An explicitly supplied `classic_response()` already brings its own
+attack and handling recipes. Their origin and numerical values can be read
+from the built model.
+
+```{r supplied-response}
+given <- build_model(default_model(habitat, traits, temperature(298.15), classic_response()))
+providers <- components(given)
+providers[providers$id %in% c("attack_rate", "handling_time"),
+          c("id", "variant", "origin")]
+signif(cbind(selected_classic = hot, supplied_classic = coefficients_at(given)), 4)
+```
+
+With the explicit response the two feeding coefficients use the Miele 2019
+recipes. The separately resolved producer-growth and metabolic coefficients
+still follow the temperature-dependent rules. For an explicit classic
+response with temperature-dependent feeding coefficients use
+`classic_response(attack_rate = "binzer2016", handling_time = "binzer2016")`.
+
+## Change the feeding recipe at 25 °C
+
+What would a short survey see if we supplied the classic response ourselves?
+The two models at 25 °C have the same algal growth rate of
+$2.71\times10^{-7}$ per model time unit. For a snail attacking the alga,
+however, the Miele recipe gives an attack coefficient of about 141 compared
+with $4.68\times10^{-6}$ for the thermal recipe. It also gives a much
+shorter handling time. Follow both communities from the same initial
+biomasses for ten model time units.
+
+```{r feeding-at-25, fig.width=6.5, fig.height=3.3, fig.cap="Two feeding recipes at the same temperature of 25 °C. Both panels show absolute biomass on the same scale. The solid line uses the thermal Binzer feeding coefficients and the dashed line uses the Miele coefficients supplied by classic_response().", fig.alt="Over ten model time units the thermal trajectories appear level. With Miele feeding the alga falls steeply from 0.54 to 0.017 and the limpet rises from 0.18 to 0.568."}
+initial <- c(alga = 0.54, kelp = 0.70, snail = 0.12, limpet = 0.18)
+short_times <- seq(0, 10, by = 0.1)
+thermal <- biomass_matrix(simulate_model(warm, initial, short_times))
+miele <- biomass_matrix(simulate_model(given, initial, short_times))
+
+old <- par(mfrow = c(1, 2), mar = c(4.1, 4.1, 1.0, 0.7))
+for (sp in c("alga", "limpet")) {
+  matplot(short_times, cbind(thermal[, sp], miele[, sp]), type = "l",
+          col = c("#255F85", "#A34B14"), lty = 1:2, lwd = 2, ylim = c(0, 0.6),
+          xlab = "Model time", ylab = paste(sp, "biomass (U)"))
+  if (sp == "alga") {
+    legend("right", c("Thermal feeding", "Miele feeding"), col = c("#255F85", "#A34B14"),
+           lty = 1:2, lwd = 2, bty = "n", cex = 0.85)
+  }
+}
+par(old)
+```
+
+With Miele feeding, the alga has already fallen from 0.540 to 0.217 at
+time 2. By time 10 it has only 0.017 biomass units left and the limpet
+has grown from 0.180 to 0.568. At the same dates, both populations with
+thermal feeding remain at their initial biomasses to three decimal places.
+The difference here comes from the timescale of feeding relative to the
+same slow producer growth.
+
+## Run the five-degree comparison
+
+Now keep the thermal recipes for every rate and change the temperature
+alone. Simulate the two automatically assembled models over millions of
+model time units to see how their communities develop. The horizontal axis
+reports that longer timescale explicitly.
+
+```{r trajectories}
+times <- seq(0, 1e7, length.out = 81)
+b20 <- biomass_matrix(simulate_model(cool, initial, times))
+b25 <- biomass_matrix(simulate_model(warm, initial, times))
+round(rbind(at_20_C = b20[nrow(b20), ], at_25_C = b25[nrow(b25), ]), 3)
+```
+
+```{r warming-plot, fig.width=6.5, fig.height=3.5, fig.cap="Algal and limpet biomasses under constant temperatures with identical starting communities. Each panel spans the same time interval.", fig.alt="Algal biomass initially increases faster in warmer water and ends below the cooler trajectory. The warm limpet trajectory finishes higher."}
+old <- par(mfrow = c(1, 2), mar = c(4.1, 4.1, 1.0, 0.7))
+for (sp in c("alga", "limpet")) {
+  matplot(times / 1e6, cbind(b20[, sp], b25[, sp]), type = "l",
+          col = c("#255F85", "#A34B14"), lty = 1:2, lwd = 2,
+          xlab = "Model time (millions)", ylab = paste(sp, "biomass (U)"))
+  legend("topleft", c("20 °C", "25 °C"), col = c("#255F85", "#A34B14"),
+         lty = 1:2, lwd = 2, bty = "n")
+}
+par(old)
+```
+
+The alga initially gains more biomass in the warm treatment. By the end it
+has about 0.79 units there and 0.81 in the cooler treatment, while the
+limpet has about 0.61 and 0.46 respectively. Faster intrinsic growth alone
+would miss this change in the ranking. Capacity and the grazer's entire
+feeding budget also respond to the imposed temperature.
+
+[Previous: What limits producer growth?](producer-growth.html) · [Next: Interactions beyond feeding](interaction-layers.html) · [All chapters](index.html)

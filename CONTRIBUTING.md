@@ -57,4 +57,4 @@ quarto render ecological-dynamics-guide.qmd --to html
 quarto render ecological-dynamics-guide.qmd --to typst
 ```
 
-Add runnable user examples under `vignettes/` as the R implementation becomes available. The maintainer contact and distribution licence in the scaffold are provisional and should be confirmed before release.
+The installed field guide lives under `vignettes/`. Its numbered titles set the reading order in R. When adding or moving a chapter, update its neighbours' navigation, the ordered lists in the README, package help and [installed HTML index](vignettes/index.html), and the function index in the final article. Use `devtools::install(build_vignettes = TRUE)` to read a local build and `devtools::check(vignettes = TRUE)` to check it. The maintainer contact and distribution licence in the scaffold are provisional and should be confirmed before release.

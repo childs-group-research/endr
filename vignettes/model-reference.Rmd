@@ -1,0 +1,128 @@
+---
+title: "11. Model and function reference"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+vignette: >
+  %\VignetteIndexEntry{11. Model and function reference}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+## Which model can answer my question?
+
+Choose one producer growth law and one consumer feeding response. A
+simulation also needs metabolism and background mortality. With a food
+web alone, `default_model()` supplies logistic growth, bioenergetic feeding,
+and the required rates. `model_spec()` lets you supply the laws yourself.
+
+The table assumes you have supplied the required parameters. The two
+temperature columns describe a web with a temperature component and **no
+full interaction layers**. The last column applies with or without temperature.
+For a side-by-side time series of the same alga and grazer under every
+pairing, see [Put the grazer back](producer-growth.html#put-the-grazer-back).
+
+| Producer growth | Feeding | No temperature or layers | Temperature in `model_spec()` | Temperature in `default_model()` | Full non-trophic layers |
+|---|---|---|---|---|---|
+| Logistic | Bioenergetic | Yes | Yes | Rejected | Rejected |
+| Logistic | Classic | Yes | Yes | Yes | Any subset |
+| Logistic | Linear | Yes | Yes | Rejected | Rejected |
+| Nutrient intake | Bioenergetic | Yes | Yes | Rejected | Rejected |
+| Nutrient intake | Classic | Yes | Yes | Yes | Rejected |
+| Nutrient intake | Linear | Yes | Yes | Rejected | Rejected |
+
+* A manual specification can use a measured temperature in separately
+chosen thermal rates with any of the three feeding responses. Merely
+adding the temperature component leaves fixed numerical rates fixed.
+Under the default policy, temperature selects classic feeding and thermal
+presets for eligible rates that the resolver supplies. An explicitly
+supplied `classic_response()` carries its own default parameter recipes.
+[Body size, metabolism, and temperature](traits-temperature.html)
+* A linear response requires a supplied assimilation efficiency for
+simulation, e.g. `linear_response(efficiency = 0.5)`. In a manual
+specification with default allometric rates, also supply the body masses
+and metabolic classes those rates require. [How consumers feed](consumer-feeding.html)
+* In `default_model()`, a complete layer selects classic feeding when feeding is inferred.
+Any of the 15 nonempty subsets of the four layers can be used with logistic
+growth and classic feeding. These are the combinations implemented in
+`endr`. A topology or intensity supplied by itself can be inspected;
+the full layer activates its effect. [Interactions beyond feeding](interaction-layers.html)
+* Under the same default policy, nutrient data select nutrient growth when
+growth is inferred. Combining that signal with a full layer asks for an
+incompatible growth law and the build raises an error. Explicit
+logistic growth can coexist with structural nutrient nodes. To determine
+which compartments the solver actually integrates, inspect `state_index()`.
+[What limits producer growth?](producer-growth.html)
+
+## Notation, units, and coordinates
+
+Let $S$ be the number of species, $P$ the number of producers and $n$ the
+number of nutrient pools. Let $U$ denote the biomass unit shared by all
+species, $m$ the individual mass unit, $V_\ell$ the unit of nutrient pool
+$\ell$, and $t_u$ the time unit. The units follow from the numerical
+parameters you supply. Scaled biomasses and relative masses are valid
+when the coefficients were calibrated on the same scales.
+
+| Symbol | Meaning in the equations | Shape, units and input |
+|---|---|---|
+| $B_i$, $M_i$ | Species biomass (or density), individual mass | Both length $S$. $B$ in $U$, supplied as `initial`; $M$ in $m$ or relative mass, supplied by `body_mass()`. |
+| $A_{ij}$, $w_{ij}$, $e_{ij}$ | Consumer $i$ eats resource $j$, preference, assimilated fraction | Species by species. Indicator, relative weight, and fraction are dimensionless. Link parameters apply on trophic links. |
+| $G_i$, $Q_{ij}$ | Producer growth contribution, gross removal of prey $j$ by $i$ | Both in $U/t_u$. Resource loss is $Q_{ij}$. Consumer gain is $e_{ij}Q_{ij}$. |
+| $r_i$, $K_i$, $\beta_{ij}$ | Intrinsic growth, carrying capacity, relative crowding | Producer values in $1/t_u$ and $U$. The dimensionless crowding matrix is $S\times S$, with entries on producer pairs. Row $i$ is the affected producer. |
+| $x_i$, $d_i$, $y_i$ | Metabolism, background mortality, maximum bioenergetic intake relative to metabolism | Species rates in $1/t_u$ for $x$ and $d$; consumer-specific, dimensionless $y$. |
+| $H_i$, $h$, $c_i$ | Bioenergetic half-saturation, Hill exponent, intraspecific interference | Consumer $H$ in $U$; one dimensionless exponent; consumer $c$ in $1/U$. |
+| $a_{ij}$, $\tau_{ij}$, $\alpha_i$ | Classic attack coefficient, handling time, linear consumption coefficient | Feeding links: $m/(t_u U^h)$ and $t_u/m$ for attack and handling. Consumer-specific linear coefficient in $1/(t_u U)$. |
+| $T$, $E$, $Z$ | Absolute temperature, signed activation energy, mass ratio per trophic level | Scalars in kelvin, electron volts, and dimensionless mass ratio respectively. The thermal reference is 293.15 K. |
+| $N_\ell$, $s_\ell$, $D_\ell$ | Dynamic nutrient availability, supply level, turnover | Each length $n$; $N$ and $s$ in $V_\ell$, turnover in $1/t_u$. Initial nutrients are a separate simulation argument. |
+| $k_{i\ell}$, $q_{i\ell}$ | Nutrient half-saturation and nutrient consumed per biomass produced | Producer by nutrient ($P\times n$); $k$ in $V_\ell$, $q$ in $V_\ell/U$. `nutrient_concentration()` sets $q$. |
+| $L_{ki}$, $I$, $u_i$ | Layer edge from actor $k$ to recipient $i$, intensity, exposure | $S\times S$ indicator, one intensity per layer in $1/U$ for the built-in effects, and dimensionless $u_i=I\sum_k L_{ki} B_k$. |
+
+A named vector or labelled matrix is aligned by name. Unlabelled data use
+the order appropriate to the component. For a feeding matrix the axes are
+consumer and resource. For a layer they are actor and recipient. A
+nutrient coefficient matrix has a row for **each producer** in model order
+and a column for each nutrient. Use both sets of labels when storing matrices
+for reuse. [Building a food web from ecological data](food-web-data.html)
+
+A solution saves a row per requested observation up to its stopping time.
+`biomass_matrix()` has one column per original species, including those
+since removed. `nutrient_matrix()` has one column per **dynamic** nutrient
+pool. `state_index()` orders species first. `as.data.frame()` includes
+`time`, `compartment`, `name`, and `value` for long-format analysis.
+[Reading community change](community-change.html)
+
+## Frequently used defaults
+
+| Choice | Default and interpretation |
+|---|---|
+| Logistic growth without a temperature component | Producer $K=1$ and self-crowding coefficient 1. Other producer competition coefficients are zero. The ordinary growth and metabolism presets are mass-scaled. Background mortality is zero. [Producer growth](producer-growth.html) |
+| Traits and temperature | Where its presets need traits, `default_model()` supplies $Z=10$ and invertebrate consumers. A bare food web has no temperature component. Adding `temperature()` supplies 293.15 K and selects the thermal assembly policy. [Body size and temperature](traits-temperature.html) |
+| Bioenergetic and classic feeding | Hill exponent 2, equal preferences across each consumer's resources, zero intraspecific interference. Miele efficiencies are 0.45 on producer prey and 0.85 on consumer prey. Bioenergetic half-saturation is 0.5. The [opening example](alga-grazer.html) sets its own values. |
+| Nutrient intake | Fallback of one pool per producer. Turnover 0.25, supply 4, concentration 0.5 and half-saturation 0.15. All producers use the shared pools. [Nutrient limitation](producer-growth.html) |
+| Random webs and layers | Trophic connectance counts links relative to $S^2$. By default, `food_web()` rejects disconnected random draws. `cascade_model()` and `niche_model()` each return a single draw that may be disconnected. Layer connectance is relative to eligible links. Competition and interference draws default to symmetric. [When the food web is uncertain](uncertain-webs.html) |
+| Simulation | `lsodar` via deSolve, relative tolerance $10^{-8}$, absolute tolerance $10^{-14}$. Species extinction threshold $10^{-12}$ in biomass units. No scheduled events or early steady-state stop by default. [Disturbance, extinction, and recovery](disturbance-extinction.html) |
+| Community measures | Analysis cutoff zero. Richness, persistence and effective Shannon diversity use species strictly above the specified cutoff. Total biomass sums all species. Nutrient columns are handled separately. [Reading community change](community-change.html) |
+
+## Function index by task
+
+The walkthrough links lead to the related ecological question. For
+arguments, return values and additional examples for an individual function,
+use its R help, for example `help("refuge_layer", package = "endr")`.
+
+| Task | Functions |
+|---|---|
+| [Describe species and feeding links](food-web-data.html) | `species()`, `food_web()`, `food_web_matrix()`, `trophic_adjacency()` |
+| [Choose how resources become consumer biomass](consumer-feeding.html) | `bioenergetic_response()`, `classic_response()`, `linear_response()`, `consumers_preferences()`, `efficiency()`, `maximum_consumption()`, `half_saturation_density()`, `hill_exponent()`, `intraspecific_interference()`, `attack_rate()`, `handling_time()`, `consumption_rate()` |
+| [Set producer growth and crowding](producer-growth.html) | `logistic_growth()`, `growth_rate()`, `carrying_capacity()`, `producers_competition()` |
+| [Add nutrient pools and uptake](producer-growth.html) | `nutrient_intake()`, `nutrient_nodes()`, `nutrient_turnover()`, `nutrient_supply()`, `nutrient_concentration()`, `nutrient_half_saturation()` |
+| [Calculate rates from traits and temperature](traits-temperature.html) | `body_mass()`, `metabolic_class()`, `metabolism()`, `mortality()`, `allometry()`, `temperature()` |
+| [Declare or inspect other interactions](interaction-layers.html) | `competition_layer()`, `facilitation_layer()`, `refuge_layer()`, `interference_layer()`, `nontrophic_layers()`, `layer_topology()`, `layer_intensity()`, `layer_functional_form()`, `potential_links()`, `layer_links()` |
+| [Run a model through disturbances](disturbance-extinction.html) | `simulate_model()`, `solver_control()`, `extinction_control()`, `steady_state_control()`, `state_event()`, `extinctions()` |
+| [Read trajectories and measure the community](community-change.html) | `state_index()`, `biomass_matrix()`, `nutrient_matrix()`, `richness()`, `persistence()`, `total_biomass()`, `shannon_diversity()`. Use `print()`, `plot()`, and `as.data.frame()` on a solution. |
+| [Inspect surviving connections](community-change.html) | `get_topology()`, `live_nodes()`, `n_live()`, `adjacency_matrix()`, `disconnected_components()`, `isolated_producers()`, `starving_consumers()`, `remove_species()` |
+| [Draw a web and reuse it](uncertain-webs.html) | `cascade_model()`, `niche_model()`, `model_recipe()` |
+| [Assemble, branch and check a recipe](model-recipes.html) | `model_spec()`, `default_model()`, `add_components()`, `replace_component()`, `build_model()`, `check_model()`, `get_model()`. Combine components with `+` or the native R pipe. |
+| [Trace the source of a model value](model-recipes.html) | `components()`, `has_component()`, `component_catalog()`, `blueprint_children()`, `property_names()`, `model_property()`. Read named model properties with `$`. |
+
+[Previous: Building and revising model recipes](model-recipes.html) ·
+[Start of the guide: A producer and its grazer](alga-grazer.html) · [All chapters](index.html)

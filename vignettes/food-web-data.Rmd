@@ -1,0 +1,138 @@
+---
+title: "02. Building a food web from ecological data"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+vignette: >
+  %\VignetteIndexEntry{02. Building a food web from ecological data}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Which consumers would lose their entire recorded diet if a pool lost its
+alga? Suppose feeding observations identify three links among two producers
+(an alga and kelp) and two grazers (a snail and a limpet). The snail feeds
+on the alga. The limpet feeds on both producers. Even before assigning
+rates we can predict that the snail depends on the alga more completely
+than the limpet does.
+
+## Record what eats what
+
+Use one row per observed pair. A species can occur in many pairs. An absent
+pair is treated as a missing feeding link in the model, so this web expresses
+an ecological assumption about the completeness of the observations.
+
+```{r observations}
+library(endr)
+
+labels <- c("alga", "kelp", "snail", "limpet")
+feeding <- data.frame(
+  consumer = c("snail", "limpet", "limpet"),
+  resource = c("alga", "alga", "kelp")
+)
+index <- species(labels)
+from_table <- build_model(model_spec(index, food_web(feeding)))
+as.matrix(food_web_matrix(from_table))
+```
+
+For $S$ species the adjacency matrix $A$ is a dimensionless $S\times S$
+array. $A_{ij}=1$ means consumer $i$ eats resource $j$. Read **across a row**
+to find the consumer's diet, and **down a column** to find the resource's
+predators. Biomass flows from the resource in the column to the consumer
+in the row. The binary entries record the presence or absence of links.
+Encounter rates, diet preferences and the amount consumed enter the model
+as separate quantities.
+
+```{r roles}
+A <- as.matrix(food_web_matrix(from_table))
+list(
+  limpet_diet = labels[A["limpet", ]],
+  consumers_of_alga = labels[A[, "alga"]],
+  producers = live_nodes(from_table, "producers")$name
+)
+```
+
+Both grazers appear in the alga column. The two producers have empty rows.
+A diagonal link would denote cannibalism. Named lists of resources are
+another convenient input for a short field description.
+
+```{r resource-list}
+from_list <- food_web(list(snail = "alga", limpet = c("alga", "kelp")))
+identical(food_web_matrix(build_model(model_spec(index, from_list))),
+          food_web_matrix(from_table))
+```
+
+## Align a matrix by species name
+
+A spreadsheet may list the consumers in survey order and the resources in
+alphabetical order. Reconstruct the web from such a matrix. Here the two
+axes deliberately have different permutations.
+
+```{r reordered-matrix}
+survey <- matrix(FALSE, nrow = 4, ncol = 4,
+                 dimnames = list(labels, labels))
+survey[cbind(feeding$consumer, feeding$resource)] <- TRUE
+survey <- survey[c("snail", "kelp", "limpet", "alga"),
+                 c("limpet", "alga", "snail", "kelp")]
+from_matrix <- build_model(model_spec(index, food_web(survey)))
+identical(food_web_matrix(from_matrix), food_web_matrix(from_table))
+```
+
+The result is `TRUE` because each axis is aligned to `species(labels)`.
+When sharing an observed matrix, keep the labels on both axes. A misspelt
+or incompatible set of names will then trigger an error. An unlabelled
+matrix assigns numbers by position. Passing these reordered values without
+their names would assign feeding links to different species. With no
+explicit species declaration, a labelled matrix supplies the row order.
+An edge table supplies names in the order they first appear, reading the
+consumer and resource of each pair in turn.
+
+## Retain an isolated species
+
+Suppose the field census also contains a diatom with no recorded feeding
+links. An edge table cannot name an individual species without a link. Give
+the model the complete species list so that the diatom appears on both axes.
+
+```{r isolated-species}
+with_diatom <- build_model(model_spec(
+  species(c(labels, "diatom")), food_web(feeding)
+))
+as.matrix(food_web_matrix(with_diatom))["diatom", , drop = FALSE]
+isolated_producers(with_diatom)
+```
+
+The diatom has neither consumers nor resources. Under the food-web
+classification it is an isolated producer, so a subsequent model with
+logistic producer growth can give it a population trajectory. Adding the
+diatom changes species richness and the matrix dimensions even though the
+three feeding observations are identical.
+
+What does that isolated row buy us? Put the diatom back into the pool and
+give all three producers the same initial biomass, growth rate and carrying
+capacity. Only the alga and kelp have grazers. With the default absence
+of competition between producers, we can predict the diatom's trajectory
+before running the web. It should grow towards its carrying capacity of 1.
+
+```{r surveyed-community}
+pool <- default_model(species(c(labels, "diatom")), food_web(feeding),
+                      logistic_growth(growth_rate = 1, carrying_capacity = 1))
+initial <- c(alga = 0.5, kelp = 0.5, snail = 0.1, limpet = 0.1, diatom = 0.5)
+run <- simulate_model(pool, initial, times = seq(0, 6, by = 0.1),
+                      show_degenerated = FALSE)
+stocks <- biomass_matrix(run, c("alga", "kelp", "diatom"))
+```
+
+```{r producer-diets, fig.width=6.4, fig.height=3.4, fig.cap="Three producers start at the same biomass. The alga feeds both grazers, kelp feeds the limpet, and the isolated diatom grows without grazing.", fig.alt="The diatom rises steadily towards 1. Kelp rises at first and then declines. The alga declines earlier and finishes with the least biomass."}
+colours <- c("#007F67", "#67458B", "#A34B14")
+matplot(run$time, stocks, type = "l", col = colours, lty = 1:3, lwd = 2,
+        ylim = c(0, 1), xlab = "Model time", ylab = "Producer biomass")
+legend("bottomleft", colnames(stocks), col = colours, lty = 1:3, lwd = 2, bty = "n")
+```
+
+By time 2 the diatom has reached 0.88, kelp 0.58 and the alga 0.34. Their
+positions in the web produce different grazing histories even with identical
+growth parameters. The next chapter asks how those histories depend on the
+feeding law we assign to the grazers.
+
+[Previous: A producer and its grazer](alga-grazer.html) ·
+[Next: How consumers feed](consumer-feeding.html) · [All chapters](index.html)
