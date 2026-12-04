@@ -67,3 +67,7 @@ test_that("explicit logistic growth and classic feeding reproduce both reference
 test_that("explicit logistic growth and linear feeding reproduce both reference runs", {
   expect_base_pair("logistic", "linear")
 })
+
+test_that("explicit nutrient growth and bioenergetic feeding reproduce both reference runs", {
+  expect_base_pair("nutrient", "bioenergetic")
+})
