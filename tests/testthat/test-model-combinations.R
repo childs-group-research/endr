@@ -59,3 +59,7 @@ expect_base_pair <- function(growth, feeding) {
 test_that("explicit logistic growth and bioenergetic feeding reproduce both reference runs", {
   expect_base_pair("logistic", "bioenergetic")
 })
+
+test_that("explicit logistic growth and classic feeding reproduce both reference runs", {
+  expect_base_pair("logistic", "classic")
+})
