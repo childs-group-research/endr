@@ -39,6 +39,10 @@ species_recipe <- function(x) {
 #' are inferred from links, labels appear in first-encounter order, visiting the
 #' consumer and then the resource of each row. Supply [species()] to set an
 #' explicit order, include isolates or build a web with an empty edge table.
+#' To share an observed matrix, label both axes with species names so the
+#' feeding links keep their identities when another recipe changes the order.
+#' To share a positional matrix together with its species declaration, use
+#' `model_spec(species(labels), food_web(A))`.
 #'
 #' For a generated web, supply `"niche"` or `"cascade"` as `x` and a
 #' positive whole-number `n_species`. Set a target `connectance` (the number

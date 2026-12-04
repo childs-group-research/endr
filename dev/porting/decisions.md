@@ -105,6 +105,12 @@ For both niche and cascade generators, `connectance = 0` means all S species are
 
 Julia v0.3.2 applies the S − 1 minimum to a constrained link-count target even when disconnected webs are allowed. Its connectance path applies the equivalent minimum only when connectivity is required. The upstream tests also exercise a zero-connectance niche web with connectivity disabled. [Julia target checks](../../upstream/EcologicalNetworksDynamics.jl/src/Internals/inputs/foodwebs.jl) · [Julia food-web tests](../../upstream/EcologicalNetworksDynamics.jl/test/internals/inputs/test-foodwebs.jl)
 
+## Structure in raw component recipes
+
+**Accepted 4 December 2026 (`blueprint-child-overrides`).** Raw R constructors take their ecological data. An unlabelled matrix passed to `food_web(A)` can supply positional species names. Use both matrix axes to carry species identities with the feeding links. Use `model_spec(species(labels), food_web(A))` to declare a shared species order. A labelled matrix is aligned by name on each axis and its species set must agree with the declaration. Share the whole specification when the list and the web belong together. [R regression tests](../../tests/testthat/test-blueprint-child-overrides.R)
+
+In Julia, `Foodweb.Matrix(A)` can infer species, `Foodweb.Matrix(A, Species(2))` embeds a declaration and `Foodweb.Matrix(A, nothing)` requires species from elsewhere. The last two per-instance controls are outside the R v1 API. Matrix labels are data, so `blueprint_children(food_web(A))` reports an implied species component even when both axes are named. The same policy applies to raw traits, link parameters and nutrient data. Their existing inference rules and separate declarations govern model assembly. Composite constructors such as `nutrient_intake(nodes = ...)` retain their documented child fields. [Julia food-web constructors](../../upstream/EcologicalNetworksDynamics.jl/src/components/foodweb.jl) · [Julia efficiency constructors](../../upstream/EcologicalNetworksDynamics.jl/src/components/efficiency.jl) · [R API](../design/r-api-proposal.md#inspecting-and-revising-a-model)
+
 ## Proposed implementation
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
@@ -119,8 +125,4 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 
 ## Decisions still open
 
-Use the pinned Julia behaviour as the reference and the agreed decisions above for approved departures. One design question remains.
-
-- Should qualified raw blueprint children be directly configurable in R? Julia lets a matrix food web imply species, embed a species declaration or delegate the field to a separate provider. The proposed `food_web()` handles the common implied case, and a separate `species()` sets explicit structure. The raw-blueprint task covers the remaining distinction in inspection, validation and recipe replay. [Framework inventory](coverage-framework.tsv)
-
-Record each decision here with its effect on results and the test covering it. The [upstream audit](upstream-audit.md) explains the observed Julia behaviour.
+The [porting map](porting-map.tsv) tracks any new questions under `needs-decision`. Record each accepted decision here with its effect on results and its regression test.

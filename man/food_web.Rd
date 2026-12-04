@@ -29,6 +29,10 @@ at row \code{i}, column \code{j} means species \code{i} consumes species \code{j
 are inferred from links, labels appear in first-encounter order, visiting the
 consumer and then the resource of each row. Supply \code{\link[=species]{species()}} to set an
 explicit order, include isolates or build a web with an empty edge table.
+To share an observed matrix, label both axes with species names so the
+feeding links keep their identities when another recipe changes the order.
+To share a positional matrix together with its species declaration, use
+\code{model_spec(species(labels), food_web(A))}.
 }
 \details{
 For a generated web, supply \code{"niche"} or \code{"cascade"} as \code{x} and a
