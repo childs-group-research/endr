@@ -75,6 +75,12 @@ The fixture crosses each construction path and law choice with temperature absen
 | Sparse random food webs | R applies the S − 1 minimum to both link-count and connectance targets only when a connected web is required. Julia applies the link-count minimum unconditionally. Zero connectance retains all species with no feeding links whenever connectivity allows that outcome. | [`random-web-bounds`](decisions.md#zero-connectance-and-sparse-random-food-webs) |
 | Structure in raw component recipes | Matrix axes can carry species identities. A separate declaration sets the shared order. Julia's per-instance child overrides on raw constructors have no public R v1 counterpart. | [Raw component decision](decisions.md#structure-in-raw-component-recipes) |
 
+## Nutrient node inspection
+
+The 4 December 2026 review matched the 120 exported bindings against a fresh census of Julia v0.3.2 and compared the component variants, property paths, queries and worked examples with the R interface. It uncovered one additional public contract in the inspection of nutrient models. [Binding index](public-bindings.tsv) · [R inspection contract](../design/r-api-proposal.md#inspecting-and-revising-a-model)
+
+For an explicitly declared `b <- nutrient_intake()`, `blueprint_children(b)` identifies the automatic nutrient nodes as implied. The catalogue currently omits `nutrient_nodes` from `component_catalog("nutrient_intake")$can_imply[[1]]`. After `build_model(default_model(food_web(list(grazer = "alga")), b))`, `components()` reports the origin of `roots[2].nodes` as embedded, the same origin as when the caller actually supplies `nutrient_intake(nodes = nutrient_nodes(1))`. Both models correctly produce one nutrient for this one-producer web. The open `nutrient-node-provenance` task covers this distinction. [Porting map](porting-map.tsv)
+
 ## Keeping the coverage current
 
 1. When adding or splitting a behaviour, update its queue row and the `behaviour_ids` on the relevant inventory records. An inventory record can describe several tasks. Verify the part assigned to each task and preserve remaining decision gates.
