@@ -23,6 +23,90 @@ test_that("both deSolve methods invoke the registered derivative and their own r
   }
 })
 
+test_that("native restarts apply continuous removals and off-grid interventions once", {
+  model <- decay_model(c(1, 0), c("first", "second"))
+  harvest <- state_event(1.375, function(time, state, model) {
+    state$species["second"] <- 0
+    state
+  })
+  for (method in c("lsodar", "radau")) {
+    run <- simulate_model(model, 1, 0:3, solver = solver_control(method = method),
+                          extinction = extinction_control(c(0.5, 0.25)), events = list(harvest),
+                          steady_state = steady_state_control(consecutive = 1), show_degenerated = FALSE)
+    expect_true(all(run$native_calls > 0))
+    expect_identical(run$time, c(0, 1, 2))
+    expect_identical(run$status, "steady_state")
+    log <- extinctions(run)
+    expect_identical(log$species, c("first", "second"))
+    expect_identical(log$cause, c("threshold", "intervention"))
+    expect_lt(abs(log$time[1] - log(2)), 1e-7)
+    expect_identical(log$time[2], 1.375)
+    expect_identical(unname(biomass_matrix(run)), cbind(c(1, 0, 0), c(1, 1, 0)))
+  }
+})
+
+test_that("native bindings restore the previous owner after errors and interrupts", {
+  a <- decay_model()
+  b <- decay_model(2)
+  segment <- function(m) .Call(C_endr_segment, m[["plan"]]$cache$sparse, TRUE, 1, numeric())
+  outer <- segment(a)
+  with_native_segment(outer, {
+    for (class in c("error", "interrupt")) {
+      caught <- tryCatch(with_native_segment(segment(b), {
+        gc()
+        signalCondition(structure(list(message = "unwind test", call = NULL),
+                                  class = c(class, "condition")))
+      }), error = identity, interrupt = identity)
+      expect_s3_class(caught, class)
+      expect_identical(.Call(C_endr_bound_segment), outer)
+    }
+  })
+  expect_null(.Call(C_endr_bound_segment))
+  for (method in c("lsodar", "radau")) {
+    bad <- solver_control(method = method, options = list(maxsteps = 1L, hmax = 0.01))
+    e <- expect_error(simulate_model(a, 1, 0:1, solver = bad), class = "end_solver_error")
+    expect_identical(e$method, method)
+    expect_identical(e$engine, "deSolve")
+    expect_true(is.finite(e$last_time) && nzchar(e$backend_message))
+    for (m in list(a, b, a)) {
+      run <- simulate_model(m, 1, 0:1, solver = solver_control(method = method), show_degenerated = FALSE)
+      expect_lt(abs(biomass_matrix(run)[2, 1] - exp(-m$mortality[1])), 1e-7)
+      expect_true(all(run$native_calls > 0))
+    }
+  }
+})
+
+test_that("saved and legacy models recover native storage without redrawing", {
+  spec <- default_model(food_web("cascade", n_species = 8, connectance = 0.25,
+                                 tol_connectance = 1, reject_if_disconnected = FALSE),
+                        facilitation_layer(connectance = 0.5))
+  model <- build_model(spec, seed = 3)
+  expected <- simulate_model(model, 0.3, c(0, 0.1), show_degenerated = FALSE)
+  legacy <- model
+  legacy[["plan"]][["cache"]] <- NULL
+  legacy_run <- simulate_model(legacy, 0.3, c(0, 0.1), show_degenerated = FALSE)
+  expect_true(all(legacy_run$native_calls > 0))
+  expect_identical(biomass_matrix(legacy_run), biomass_matrix(expected))
+  serialized <- serialize(model, NULL)
+  copy <- unserialize(serialized)
+  expect_false(.Call(C_endr_plan_alive, copy[["plan"]]$cache$sparse))
+  simulate_model(copy, 0.3, c(0, 0.1), show_degenerated = FALSE)
+  expect_true(.Call(C_endr_plan_alive, copy[["plan"]]$cache$sparse))
+
+  input <- tempfile()
+  output <- tempfile()
+  on.exit(unlink(c(input, output)))
+  saveRDS(list(model = model, libraries = .libPaths(), package = system.file(package = "endr")), input)
+  args <- shQuote(c(test_path("fixtures", "resume-native-model.R"), input, output))
+  status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", args),
+                    stdout = TRUE, stderr = TRUE)
+  expect_null(attr(status, "status"), info = paste(status, collapse = "\n"))
+  restored <- readRDS(output)
+  expect_identical(restored$web, model$trophic$matrix)
+  expect_identical(restored$layer, layer_links(model, "facilitation"))
+  expect_identical(restored$biomass, biomass_matrix(expected))
+})
+
 test_that("native root scaling evaluates the slope at every supplied state and excludes pools", {
   model <- build_model(default_model(species(c("falling", "dead", "growing")),
                                      food_web(matrix(FALSE, 3, 3)), nutrient_intake(2, growth_rate = 1),

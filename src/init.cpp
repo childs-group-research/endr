@@ -6,6 +6,7 @@
 extern "C" {
 SEXP endr_prepare(SEXP, SEXP, SEXP);
 SEXP endr_plan_layout(SEXP);
+SEXP endr_plan_alive(SEXP);
 SEXP endr_rates(SEXP, SEXP, SEXP);
 
 SEXP endr_segment(SEXP, SEXP, SEXP, SEXP);
@@ -33,6 +34,7 @@ static const R_CallMethodDef call_methods[] = {
     {"endr_segment_counts", (DL_FUNC) &endr_segment_counts, 1},
     {"endr_prepare", (DL_FUNC) &endr_prepare, 3},
     {"endr_plan_layout", (DL_FUNC) &endr_plan_layout, 1},
+    {"endr_plan_alive", (DL_FUNC) &endr_plan_alive, 1},
     {"endr_rates", (DL_FUNC) &endr_rates, 3},
     {NULL, NULL, 0}
 };

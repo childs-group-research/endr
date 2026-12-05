@@ -58,6 +58,7 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
   if (!inherits(solver, "end_solver_control")) end_abort("Supply a solver_control() object.")
   if (inherits(model, "end_spec")) model <- build_model(model)
   check_model(model)
+  model <- restore_native_model(model)
   if (!is.numeric(times) || !is.null(dim(times)) || length(times) < 2L ||
       any(!is.finite(times)) || is.unsorted(times, strictly = TRUE)) {
     end_abort("Supply at least two finite, strictly increasing observation times.")

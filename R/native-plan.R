@@ -14,6 +14,17 @@ prepare_native_cache <- function(plan) {
   cache
 }
 
+restore_native_model <- function(model) {
+  plan <- model[["plan"]]
+  if (is.null(plan$cache)) {
+    # Models saved by the R-only package carry the realised coefficients.
+    model[["plan"]][["cache"]] <- prepare_native_cache(plan)
+  } else if (!.Call(C_endr_plan_alive, plan$cache$sparse)) {
+    plan$cache$sparse <- make_native_plan(plan)
+  }
+  model
+}
+
 make_native_plan <- function(plan) {
   # Edge coefficients already follow the realised (consumer, resource) coordinates.
   numeric_sparse <- function(x) methods::as(methods::as(x * 1, "generalMatrix"), "CsparseMatrix")

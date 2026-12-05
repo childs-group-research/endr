@@ -95,6 +95,12 @@ extern "C" SEXP endr_prepare(SEXP plan, SEXP crowding, SEXP exposure) {
     END_RCPP
 }
 
+extern "C" SEXP endr_plan_alive(SEXP pointer) {
+    return Rf_ScalarLogical(TYPEOF(pointer) == EXTPTRSXP &&
+                            R_ExternalPtrTag(pointer) == endr::plan_tag() &&
+                            R_ExternalPtrAddr(pointer) != nullptr);
+}
+
 extern "C" SEXP endr_plan_layout(SEXP pointer) {
     BEGIN_RCPP
     const auto& plan = endr::checked_plan(pointer);
