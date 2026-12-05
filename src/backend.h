@@ -22,11 +22,19 @@ struct Links {
     Vec preference, efficiency, attack, handling, consumption;
 };
 
+struct GroupedDiet {
+    Indices offsets, prey;
+    Vec weight, efficiency, row_weight, prey_efficiency;
+
+    GroupedDiet(int species, const Links& links);
+};
+
 struct Plan {
     int species, pools;
     Feeding feeding;
     bool nutrient_growth;
     Indices producers, consumers;
+    std::unique_ptr<GroupedDiet> grouped;
     Sparse denominator_weights, gain_weights, loss_weights, signed_matrix;
     Vec intrinsic;
     Vec growth, metabolism, mortality, capacity, mass, interference;
@@ -35,7 +43,7 @@ struct Plan {
     Mat concentration, nutrient_half;
     Sparse crowding, facilitation, competition, refuge, interference_layer;
 
-    Plan(const Rcpp::List& plan, SEXP crowding, const Rcpp::List& exposure);
+    Plan(const Rcpp::List& plan, SEXP crowding, const Rcpp::List& exposure, const std::string& kernel);
     void prepare_sparse(const Links& links);
 };
 

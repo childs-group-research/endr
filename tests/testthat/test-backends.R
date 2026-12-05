@@ -1,3 +1,50 @@
+test_that("grouped feeding uses the realised diet and efficiencies at every Hill power", {
+  labels <- c("p", "fish", "q", "snail")
+  web <- species(labels) + food_web(list(fish = c("p", "q"), snail = c("p", "q")))
+  links <- data.frame(consumer = rep(c("fish", "snail"), each = 2), resource = rep(c("p", "q"), 2))
+  for (difference in c(0, 2^-45, 0.15)) {
+    preferences <- transform(links, value = c(0.5, 0.5, 0.5 + difference, 0.5 - difference))
+    efficiencies <- transform(links, value = c(0.6, 0.6, 0.6 + difference, 0.6))
+    for (h in c(0, 1, 1.35, 2)) {
+      law <- bioenergetic_response(hill_exponent = h, consumers_preferences = preferences,
+                                   efficiency = efficiencies)
+      model <- build_model(default_model(web, law))
+      plan <- model[["plan"]]
+      ptr <- make_native_plan(plan, "grouped")
+      layout <- .Call(C_endr_plan_layout, ptr)
+      expect_identical(layout$offsets, c(0L, 0L, 2L, 2L, 4L))
+      expect_equal(layout$row_weight[4], if (difference == 0) 0.5 else -1)
+      expect_equal(layout$prey_efficiency[1], if (difference == 0) 0.6 else -1)
+      for (live in list(rep(TRUE, 4), c(FALSE, TRUE, TRUE, FALSE))) {
+        state <- c(0, 0.8, -0.5, 0.12)
+        expected <- reference_rates(model, state, live)
+        actual <- native_rates(plan, state, live, ptr)
+        expect_true(all(abs(actual - expected) <= 1e-12 + 1e-9 * abs(expected)))
+      }
+    }
+  }
+  for (pools in c(0L, 2L, 16L)) {
+    growth <- if (pools) nutrient_intake(pools) else logistic_growth()
+    model <- build_model(default_model(web, growth))
+    plan <- model[["plan"]]
+    ptr <- make_native_plan(plan, "grouped")
+    initial <- setNames(c(rep(0.1, 4), rep(2, pools)), c(labels, plan$nutrient_labels))
+    for (method in c("lsodar", "radau")) {
+      advance <- function(native) integrate_states(model, initial, c(0, 0.1, 0.25),
+          solver_control(method = method), extinction_control(), NULL, list(), native)
+      reference <- advance(NULL)
+      grouped <- advance(ptr)
+      expect_true(all(grouped$native_calls > 0))
+      expect_identical(grouped$time, reference$time)
+      expect_true(all(abs(grouped$states - reference$states) <= 1e-8 + 1e-6 * abs(reference$states)))
+    }
+  }
+  model <- build_model(masked_diet_spec())
+  plan <- model[["plan"]]
+  expect_equal(native_rates(plan, c(0, 12, 1), c(FALSE, TRUE, TRUE), make_native_plan(plan, "grouped")),
+               c(dead = 0, live = -2, grazer = 0.5), tolerance = 1e-14)
+})
+
 test_that("the sparse derivative matches signed and masked R trial states", {
   check <- function(model, state, live) {
     reference <- reference_rates(model, state, live)

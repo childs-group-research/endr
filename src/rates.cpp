@@ -82,6 +82,10 @@ static void feeding_flux(const Plan& p, const Indices& live, Workspace& w) {
         double b = w.biomass[j];
         w.prey[j] = !live[j] ? 0.0 : p.hill == 2 ? b * b : std::pow(std::abs(b), p.hill);
     }
+    if (p.grouped) {
+        grouped_feeding(p, live, w);
+        return;
+    }
     if (p.refuge.nonZeros()) {
         w.exposure.noalias() = p.refuge * w.biomass;
         w.prey.array() /= 1 + w.exposure.array();

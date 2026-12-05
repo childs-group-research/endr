@@ -25,7 +25,7 @@ restore_native_model <- function(model) {
   model
 }
 
-make_native_plan <- function(plan) {
+make_native_plan <- function(plan, kernel = "sparse") {
   # Edge coefficients already follow the realised (consumer, resource) coordinates.
   numeric_sparse <- function(x) methods::as(methods::as(x * 1, "generalMatrix"), "CsparseMatrix")
   crowding <- plan$parameters$producers_competition
@@ -33,7 +33,7 @@ make_native_plan <- function(plan) {
   exposure <- lapply(plan$layers, function(layer) {
     numeric_sparse(Matrix::t(layer$links) * layer$intensity)
   })
-  .Call(C_endr_prepare, plan, crowding, exposure)
+  .Call(C_endr_prepare, plan, crowding, exposure, kernel)
 }
 
 native_rates <- function(plan, state, live = rep(TRUE, length(plan$labels)), pointer = plan$cache$sparse) {

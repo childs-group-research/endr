@@ -9,6 +9,7 @@ struct Workspace {
                                 gain(n), loss(n), exposure(n) {}
 };
 
+void grouped_feeding(const Plan& plan, const Indices& live, Workspace& work);
 void evaluate(const Plan& plan, const Indices& live, Workspace& work,
               const double* state, double* derivative);
 }

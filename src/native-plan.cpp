@@ -31,7 +31,7 @@ static Sparse sparse_matrix(SEXP object, int size) {
     return Sparse(source);
 }
 
-Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure) {
+Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure, const std::string& kernel) {
     species = Rf_length(plan["labels"]);
     pools = Rf_length(plan["nutrient_labels"]);
     nutrient_growth = Rcpp::as<std::string>(plan["growth"]) == "nutrient_intake";
@@ -83,14 +83,22 @@ Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure) {
     if (exposure.containsElementNamed("competition")) competition = sparse_matrix(exposure["competition"], species);
     if (exposure.containsElementNamed("refuge")) refuge = sparse_matrix(exposure["refuge"], species);
     if (exposure.containsElementNamed("interference")) interference_layer = sparse_matrix(exposure["interference"], species);
-    prepare_sparse(links);
+    if (kernel == "grouped") {
+        if (feeding != Feeding::bioenergetic) Rcpp::stop("Grouped feeding requires bioenergetic parameters.");
+        grouped.reset(new GroupedDiet(species, links));
+    } else if (kernel == "sparse") {
+        prepare_sparse(links);
+    } else {
+        Rcpp::stop("Unknown native kernel.");
+    }
 }
 
 } // namespace endr
 
-extern "C" SEXP endr_prepare(SEXP plan, SEXP crowding, SEXP exposure) {
+extern "C" SEXP endr_prepare(SEXP plan, SEXP crowding, SEXP exposure, SEXP kernel) {
     BEGIN_RCPP
-    Rcpp::XPtr<endr::Plan> pointer(new endr::Plan(plan, crowding, exposure), true, endr::plan_tag());
+    Rcpp::XPtr<endr::Plan> pointer(new endr::Plan(plan, crowding, exposure, Rcpp::as<std::string>(kernel)),
+                                  true, endr::plan_tag());
     return pointer;
     END_RCPP
 }
@@ -104,6 +112,10 @@ extern "C" SEXP endr_plan_alive(SEXP pointer) {
 extern "C" SEXP endr_plan_layout(SEXP pointer) {
     BEGIN_RCPP
     const auto& plan = endr::checked_plan(pointer);
+    if (plan.grouped)
+        return Rcpp::List::create(Rcpp::_["offsets"] = plan.grouped->offsets,
+                                  Rcpp::_["row_weight"] = plan.grouped->row_weight,
+                                  Rcpp::_["prey_efficiency"] = plan.grouped->prey_efficiency);
     return Rcpp::List::create(Rcpp::_["producer"] = plan.producers,
                               Rcpp::_["consumers"] = plan.consumers,
                               Rcpp::_["pools"] = plan.pools,
