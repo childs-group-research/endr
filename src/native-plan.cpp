@@ -26,7 +26,7 @@ static Mat nutrient_matrix(const Rcpp::List& parameters, const char* name, int r
 }
 
 static Sparse sparse_matrix(SEXP object, int size) {
-    Eigen::MappedSparseMatrix<double> source = Rcpp::as<Eigen::MappedSparseMatrix<double>>(object);
+    const auto source = Rcpp::as<Eigen::Map<Eigen::SparseMatrix<double>>>(object);
     if (source.rows() != size || source.cols() != size) Rcpp::stop("Invalid native matrix dimensions.");
     return Sparse(source);
 }
