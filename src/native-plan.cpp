@@ -128,6 +128,34 @@ extern "C" SEXP endr_plan_info(SEXP pointer) {
     END_RCPP
 }
 
+// Storage owned by the prepared model. Solver workspaces and allocator overhead
+// have separate lifetimes and are excluded from the benchmark's byte count.
+extern "C" SEXP endr_plan_bytes(SEXP pointer) {
+    BEGIN_RCPP
+    const auto& p = endr::checked_plan(pointer);
+    std::size_t bytes = sizeof(p) + sizeof(int) * (p.producers.capacity() + p.consumers.capacity());
+    for (const auto* v : {&p.intrinsic, &p.growth, &p.metabolism, &p.mortality, &p.capacity,
+                          &p.mass, &p.interference, &p.maximum, &p.half_power, &p.turnover, &p.supply})
+        bytes += sizeof(double) * v->size();
+    for (const auto* m : {&p.dense_matrix, &p.concentration, &p.nutrient_half})
+        bytes += sizeof(double) * m->size();
+    for (const auto* m : {&p.denominator_weights, &p.gain_weights, &p.loss_weights, &p.signed_matrix,
+                          &p.crowding, &p.facilitation, &p.competition, &p.refuge, &p.interference_layer}) {
+        using Index = endr::Sparse::StorageIndex;
+        bytes += (sizeof(double) + sizeof(Index)) * m->data().allocatedSize();
+        if (m->outerIndexPtr()) bytes += sizeof(Index) * (m->outerSize() + 1);
+        if (m->innerNonZeroPtr()) bytes += sizeof(Index) * m->outerSize();
+    }
+    if (p.grouped) {
+        const auto& d = *p.grouped;
+        bytes += sizeof(d) + sizeof(int) * (d.offsets.capacity() + d.prey.capacity());
+        bytes += sizeof(double) * (d.weight.size() + d.efficiency.size() +
+                                  d.row_weight.size() + d.prey_efficiency.size());
+    }
+    return Rf_ScalarReal(static_cast<double>(bytes));
+    END_RCPP
+}
+
 extern "C" SEXP endr_plan_layout(SEXP pointer) {
     BEGIN_RCPP
     const auto& plan = endr::checked_plan(pointer);

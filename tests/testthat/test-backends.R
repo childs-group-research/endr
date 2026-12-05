@@ -299,6 +299,14 @@ test_that("unrepresentable signed coefficients select R with one informative mes
   }
 })
 
+test_that("a dense plan releases temporary sparse coefficient storage", {
+  bytes <- function(occupied) {
+    model <- build_model(linear_density_spec(128L, occupied), backend = "dense")
+    .Call(C_endr_plan_bytes, model[["plan"]]$cache$pointer)
+  }
+  expect_identical(bytes(128L^2L), bytes(0L))
+})
+
 test_that("dense allocation failures retain sparse coefficients only for automatic selection", {
   model <- build_model(linear_density_spec(128L, 3277L))
   plan <- model[["plan"]]
@@ -433,5 +441,8 @@ test_that("signed occupancy fixtures straddle both automatic linear cutoffs", {
     choice <- backend_info(model)
     expect_identical(choice$effective, if (cases$dense[i]) "dense" else "sparse")
     expect_identical(choice$density, occupied / size^2)
+    bytes <- .Call(C_endr_plan_bytes, plan$cache$pointer)
+    expect_gt(bytes, 0)
+    if (cases$dense[i]) expect_gte(bytes, 8 * size^2)
   }
 })

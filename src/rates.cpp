@@ -53,7 +53,8 @@ void Plan::prepare_sparse(const Links& links) {
         Eigen::Map<const Vec> coefficients(signed_matrix.valuePtr(), signed_matrix.nonZeros());
         if (!intrinsic.allFinite() || !coefficients.allFinite()) throw LinearCoefficientOverflow{};
         density = signed_matrix.nonZeros() / (static_cast<double>(species) * species);
-        crowding.resize(0, 0);
+        // resize(0, 0) retains Eigen's reserved sparse value/index arrays.
+        Sparse().swap(crowding);
     } else {
         denominator_weights = from_entries(species, denominator);
         gain_weights = from_entries(species, gain);
@@ -69,9 +70,10 @@ void Plan::prepare_dense(bool automatic, double byte_limit) {
         if (n > static_cast<std::size_t>(std::numeric_limits<Eigen::Index>::max()) / n ||
             n + 12 > max_elements / n || sizeof(double) * n * (n + 12) > byte_limit)
             throw std::bad_alloc();
+        Sparse released;
         Mat dense(signed_matrix);
         dense_matrix.swap(dense);
-        signed_matrix.resize(0, 0);
+        signed_matrix.swap(released);
     } catch (const std::bad_alloc&) {
         if (!automatic) Rcpp::stop("Dense allocation infeasible for %d species.", species);
         dense_fallback = true;
