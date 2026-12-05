@@ -1,0 +1,120 @@
+---
+title: "10. A 50-species niche food web"
+output:
+  rmarkdown::html_vignette:
+    math_method: mathml
+vignette: >
+  %\VignetteIndexEntry{10. A 50-species niche food web}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Can a community lose a species while its total biomass looks steady? Follow
+one 50-species food web for 250 model time units. Biomass surveys tell us how
+much of the community remains. The extinction record and feeding matrix tell
+us which diets change when a species disappears.
+
+## Draw the web and find its producers
+
+The niche model gives each consumer a feeding interval along a shared niche
+axis. Ask for 150 feeding links with a tolerance of ten, and require every
+species to belong to the same connected group when link direction is ignored.
+If you know the Julia constructor, `n_species` and `n_links` correspond to
+`S` and `L`. The seed fixes the draw when `build_model()` assembles the web.
+
+```{r draw-web}
+library(endr)
+
+web <- food_web("niche", n_species = 50, n_links = 150, tol_links = 10,
+                reject_if_disconnected = TRUE)
+model <- build_model(default_model(web, mortality(0.03)), seed = 42)
+
+# Each row is a consumer's diet. A diagonal entry records cannibalism.
+A <- as.matrix(food_web_matrix(model))
+producers <- live_nodes(model, "producers")$name
+consumers <- live_nodes(model, "consumers")$name
+data.frame(species = nrow(A), links = sum(A), connectance = mean(A),
+           producers = length(producers), consumers = length(consumers),
+           self_links = sum(diag(A)))
+```
+
+This draw has 21 producers and 29 consumers. Of the 149 feeding links, three
+are self-links. All count toward trophic connectance, $149/50^2 = 0.0596$.
+
+## Follow standing biomass and species persistence
+
+Give every producer 0.5 biomass units and every consumer 0.1. Assigning these
+values by name lets the sampled diets determine who starts with which stock.
+The producers grow logistically, the consumers use bioenergetic feeding, and
+all species have background mortality of 0.03 per unit time.
+
+```{r simulate-community}
+initial <- setNames(rep(0.1, nrow(A)), rownames(A))
+initial[producers] <- 0.5
+run <- simulate_model(model, initial = initial, times = 0:250,
+                      extinction = extinction_control(threshold = 1e-6))
+backend_info(run)$effective
+```
+
+The `grouped` result identifies the compiled kernel used for bioenergetic
+feeding. The solver records biomass at each integer time and removes a
+species when its biomass crosses the extinction threshold. Read every
+fiftieth observation to compare total biomass with the fraction of the
+original species still present.
+
+```{r biomass-surveys}
+survey <- data.frame(time = run$time, richness = richness(run),
+                     persistence = persistence(run), biomass = total_biomass(run))
+knitr::kable(survey[survey$time %% 50 == 0, ], digits = 3, row.names = FALSE)
+```
+
+At time 100 the web has 50 species and about 19.766 biomass units. By time
+200 total biomass is still about 19.765, but only 49 species remain. To find
+the missing species, read the event log. Its row in the original feeding
+matrix gives its prey count and its column gives the number of consumers
+that fed on it.
+
+```{r lost-links}
+losses <- extinctions(run)
+data.frame(losses, prey = rowSums(A)[losses$species],
+           predators = colSums(A)[losses$species], row.names = NULL)
+c(initial_links = sum(A), final_links = sum(food_web_matrix(run)))
+```
+
+Species `s37` crosses the threshold at about time 163.9, between two saved
+observations. It fed on one prey and had four predators. Its loss accounts
+for all five links that disappear from the final web, leaving 144.
+
+## Read the diets alongside the biomass trajectories
+
+In the initial web, a horizontal run of squares shows one consumer's feeding
+interval. Sum the saved biomasses by their original trophic roles to follow
+producers and consumers on the same axes. The vertical line marks the exact
+event time from `extinctions()`.
+
+```{r web-and-biomass, fig.width=6.8, fig.height=3.6, fig.cap="Initial feeding links and biomass by trophic role for the same web. The dotted vertical line marks the loss of s37.", fig.alt="Rows of squares show consumers feeding on contiguous sets of resources. Consumer biomass rises to about 11.6 units and producer biomass settles near 8.2. Both sums change little at the extinction time."}
+edges <- which(A, arr.ind = TRUE)
+group_biomass <- cbind(Producers = rowSums(biomass_matrix(run, producers)),
+                       Consumers = rowSums(biomass_matrix(run, consumers)))
+
+old_par <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 0.7))
+plot(edges[, "col"], edges[, "row"], pch = 15, cex = 0.55, col = "#255F85",
+     xlim = c(0.5, ncol(A) + 0.5), ylim = c(nrow(A) + 0.5, 0.5),
+     xaxs = "i", yaxs = "i", xlab = "Resource index", ylab = "Consumer index",
+     main = "Initial feeding links")
+colours <- c("#007F67", "#913C26")
+matplot(run$time, group_biomass, type = "l", col = colours, lty = 1:2, lwd = 2,
+        xlab = "Model time", ylab = "Summed biomass", main = "Biomass by trophic role")
+abline(v = losses$time, col = "grey45", lty = 3)
+legend("bottomleft", colnames(group_biomass), inset = c(0.06, 0.02),
+       col = colours, lty = 1:2, lwd = 2, bty = "n", cex = 0.85)
+par(old_par)
+```
+
+The early shift in biomass from a producer-dominated to a consumer-dominated
+community is easy to see. By the time `s37` disappears, its biomass has
+already fallen to $10^{-6}$ units. Losing it makes little difference to
+either curve, even as four predators lose a prey species.
+
+[Previous: When the food web is uncertain](uncertain-webs.html) ·
+[Next: Building and revising model recipes](model-recipes.html) · [All chapters](index.html)

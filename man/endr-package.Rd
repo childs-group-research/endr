@@ -22,6 +22,7 @@ Open \code{vignette("alga-grazer", package = "endr")} for the first walkthrough 
 \item \href{../doc/disturbance-extinction.html}{Disturbance, extinction, and recovery}
 \item \href{../doc/community-change.html}{Reading community change}
 \item \href{../doc/uncertain-webs.html}{When the food web is uncertain}
+\item \href{../doc/large-food-web.html}{A 50-species niche food web}
 \item \href{../doc/model-recipes.html}{Building and revising model recipes}
 \item \href{../doc/model-reference.html}{Model and function reference}
 }

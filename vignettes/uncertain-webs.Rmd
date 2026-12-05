@@ -197,4 +197,4 @@ reciprocal pairs and each selected pair adds two directed links.
 sheltering relationship can be reused when comparing its intensity.
 
 [Previous: Reading community change](community-change.html) ·
-[Next: Building and revising model recipes](model-recipes.html) · [All chapters](index.html)
+[Next: A 50-species niche food web](large-food-web.html) · [All chapters](index.html)

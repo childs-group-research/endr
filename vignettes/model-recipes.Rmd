@@ -1,10 +1,10 @@
 ---
-title: "10. Building and revising model recipes"
+title: "11. Building and revising model recipes"
 output:
   rmarkdown::html_vignette:
     math_method: mathml
 vignette: >
-  %\VignetteIndexEntry{10. Building and revising model recipes}
+  %\VignetteIndexEntry{11. Building and revising model recipes}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -224,5 +224,5 @@ in this case an attack coefficient in its original units. A parameter
 bundle and a statistic such as `final_grazers()` can both be ordinary R
 functions. The package manages component registration and property paths.
 
-[Previous: When the food web is uncertain](uncertain-webs.html) ·
+[Previous: A 50-species niche food web](large-food-web.html) ·
 [Next: Model and function reference](model-reference.html) · [All chapters](index.html)

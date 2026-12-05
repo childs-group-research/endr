@@ -23,8 +23,9 @@ Start with the alga and its grazer. Each subsequent article introduces one ecolo
 7. [Disturbance, extinction, and recovery](vignettes/disturbance-extinction.Rmd)
 8. [Reading community change](vignettes/community-change.Rmd)
 9. [When the food web is uncertain](vignettes/uncertain-webs.Rmd)
-10. [Building and revising model recipes](vignettes/model-recipes.Rmd)
-11. [Model and function reference](vignettes/model-reference.Rmd)
+10. [A 50-species niche food web](vignettes/large-food-web.Rmd)
+11. [Building and revising model recipes](vignettes/model-recipes.Rmd)
+12. [Model and function reference](vignettes/model-reference.Rmd)
 
 To read the rendered articles, install from a local checkout with `devtools::install(build_vignettes = TRUE)` and open `vignette("alga-grazer", package = "endr")`. Use `vignette(package = "endr")` for the complete installed collection.
 

@@ -11,8 +11,9 @@
 #' 7. [Disturbance, extinction, and recovery](../doc/disturbance-extinction.html)
 #' 8. [Reading community change](../doc/community-change.html)
 #' 9. [When the food web is uncertain](../doc/uncertain-webs.html)
-#' 10. [Building and revising model recipes](../doc/model-recipes.html)
-#' 11. [Model and function reference](../doc/model-reference.html)
+#' 10. [A 50-species niche food web](../doc/large-food-web.html)
+#' 11. [Building and revising model recipes](../doc/model-recipes.html)
+#' 12. [Model and function reference](../doc/model-reference.html)
 #' @importFrom Rcpp evalCpp
 #' @useDynLib endr, .registration = TRUE, .fixes = "C_"
 #' @keywords internal

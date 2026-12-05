@@ -1,10 +1,10 @@
 ---
-title: "11. Model and function reference"
+title: "12. Model and function reference"
 output:
   rmarkdown::html_vignette:
     math_method: mathml
 vignette: >
-  %\VignetteIndexEntry{11. Model and function reference}
+  %\VignetteIndexEntry{12. Model and function reference}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -128,6 +128,7 @@ use its R help, for example `help("refuge_layer", package = "endr")`.
 | [Read trajectories and measure the community](community-change.html) | `state_index()`, `biomass_matrix()`, `nutrient_matrix()`, `richness()`, `persistence()`, `total_biomass()`, `shannon_diversity()`. Use `print()`, `plot()`, and `as.data.frame()` on a solution. |
 | [Inspect surviving connections](community-change.html) | `get_topology()`, `live_nodes()`, `n_live()`, `adjacency_matrix()`, `disconnected_components()`, `isolated_producers()`, `starving_consumers()`, `remove_species()` |
 | [Draw a web and reuse it](uncertain-webs.html) | `cascade_model()`, `niche_model()`, `model_recipe()` |
+| [Track species and feeding links in a 50-species web](large-food-web.html) | `food_web()`, `live_nodes()`, `total_biomass()`, `persistence()`, `extinctions()`, `food_web_matrix()` |
 | [Assemble, branch and check a recipe](model-recipes.html) | `model_spec()`, `default_model()`, `add_components()`, `replace_component()`, `build_model()`, `check_model()`, `get_model()`. Combine components with `+` or the native R pipe. |
 | [Trace the source of a model value](model-recipes.html) | `components()`, `has_component()`, `component_catalog()`, `blueprint_children()`, `property_names()`, `model_property()`. Read named model properties with `$`. |
 
