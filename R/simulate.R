@@ -78,6 +78,7 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
   nutrient_columns <- length(biomass) + seq_along(nutrient_labels)
   solution <- structure(
     list(time = run$time, status = run$status, solver = solver, model = model,
+         native_calls = run$native_calls,
          extinction = extinction, steady_state = steady_state, events = events, extinctions = run$log,
          biomass = run$states[, species_columns, drop = FALSE],
          nutrients = run$states[, nutrient_columns, drop = FALSE]),
