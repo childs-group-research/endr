@@ -1,0 +1,11 @@
+platform	r_channel	method	adapter	kernel	rhs_arity	root_arity	time	rhs_calls	root_calls
+macos	release	lsodar	native	grouped	6	7	0.693147210451749	56	30
+macos	release	radau	native	grouped	6	5	0.693147153976526	103	19
+windows	release	lsodar	native	grouped	6	7	0.693147210451751	56	30
+windows	release	radau	native	grouped	6	5	0.693147153976526	103	19
+ubuntu	release	lsodar	native	grouped	6	7	0.693147210451751	56	30
+ubuntu	release	radau	native	grouped	6	5	0.693147153976526	103	19
+ubuntu	oldrel-1	lsodar	native	grouped	6	7	0.693147210451751	56	30
+ubuntu	oldrel-1	radau	native	grouped	6	5	0.693147153976526	103	19
+ubuntu	devel	lsodar	native	grouped	6	7	0.693147210451749	56	30
+ubuntu	devel	radau	native	grouped	6	5	0.693147153976526	103	19

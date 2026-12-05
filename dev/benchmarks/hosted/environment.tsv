@@ -1,0 +1,52 @@
+platform	r_channel	field	value
+macos	release	sysname	Darwin
+macos	release	release	25.6.0
+macos	release	machine	arm64
+macos	release	R	R version 4.6.2 (2026-10-29)
+macos	release	deSolve	1.42
+macos	release	Rcpp	1.1.2
+macos	release	RcppEigen	0.5.0.1.1
+macos	release	Matrix	1.7.6
+macos	release	callr	3.8.0
+macos	release	BLAS	libRblas.0.dylib
+macos	release	CXX	clang++ -arch arm64 -std=gnu++20
+macos	release	CXXFLAGS	-falign-functions=64 -Wall -g -O2
+macos	release	native_dll_md5	5e8a843b526ec0c1aee227e8a36ffc40
+macos	release	native_R_md5	3c6824a4f0f53e61e80b48f0231ff3df
+macos	release	reference_R_md5	f623c9c7d78edf883ec8aa546e8743ca
+macos	release	driver_md5	7b2d196ce5921f13bed0f1afa5588717
+macos	release	inputs_md5	b2ae556f1d2aabb6a2f6cd4e191b7e3e
+windows	release	sysname	Windows
+windows	release	release	Server x64
+windows	release	machine	x86-64
+windows	release	R	R version 4.6.2 (2026-10-29 ucrt)
+windows	release	deSolve	1.42
+windows	release	Rcpp	1.1.2
+windows	release	RcppEigen	0.5.0.1.1
+windows	release	Matrix	1.7.6
+windows	release	callr	3.8.0
+windows	release	BLAS	unreported
+windows	release	CXX	g++ -std=gnu++20
+windows	release	CXXFLAGS	-O2 -Wall -mfpmath=sse -msse2 -mstackrealign
+windows	release	native_dll_md5	c552bc33a8e364a6e9edb3441053b069
+windows	release	native_R_md5	071b3cdcf949d418688546016f6dd669
+windows	release	reference_R_md5	ea1fcd0445e2b4fac22e5f0616b11d2f
+windows	release	driver_md5	6590f66aae7f6a3d1a5b4d7945e4dd05
+windows	release	inputs_md5	ce94ecce8db42f7eee6f351d4e6a7d78
+ubuntu	release	sysname	Linux
+ubuntu	release	release	7.0.0-1020-azure
+ubuntu	release	machine	x86_64
+ubuntu	release	R	R version 4.6.2 (2026-10-29)
+ubuntu	release	deSolve	1.42
+ubuntu	release	Rcpp	1.1.2
+ubuntu	release	RcppEigen	0.5.0.1.1
+ubuntu	release	Matrix	1.7.6
+ubuntu	release	callr	3.8.0
+ubuntu	release	BLAS	libblas.so.3
+ubuntu	release	CXX	g++ -std=gnu++20
+ubuntu	release	CXXFLAGS	-g -O2
+ubuntu	release	native_dll_md5	1a01c46bb1adc4d3457eb1fd82e9e6dc
+ubuntu	release	native_R_md5	c32365661d4d66e8bc8e32c099522ed4
+ubuntu	release	reference_R_md5	e5297e9abc1c1344f1d98abfb1f4d539
+ubuntu	release	driver_md5	7b2d196ce5921f13bed0f1afa5588717
+ubuntu	release	inputs_md5	b2ae556f1d2aabb6a2f6cd4e191b7e3e

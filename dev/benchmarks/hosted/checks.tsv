@@ -1,0 +1,6 @@
+platform	r_channel	R	deSolve	arch	cpu	logical_cpus	image	compiler	status	fail	warn	skip	pass
+macos	release	R version 4.6.2 (2026-10-29)	1.42	arm64	Apple M1 (Virtual)	3	20261130.0538.1	‘Apple clang version 21.0.0 (clang-2100.1.1.101)’	OK	0	0	0	22871
+windows	release	R version 4.6.2 (2026-10-29 ucrt)	1.42	x86-64	Intel64 Family 6 Model 207 Stepping 2, GenuineIntel	4	20261129.326.1	'G__~1.EXE (GCC) 14.3.0'	OK	0	0	0	22871
+ubuntu	release	R version 4.6.2 (2026-10-29)	1.42	x86_64	AMD EPYC 7763 64-Core Processor	4	20261129.15.1	‘g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0’	OK	0	0	0	22871
+ubuntu	oldrel-1	R version 4.5.3 (2026-03-11)	1.42	x86_64	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	20261129.15.1	‘g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0’	OK	0	0	0	22871
+ubuntu	devel	R Under development (unstable) (2026-12-04 r91029)	1.42	x86_64	AMD EPYC 9V45 96-Core Processor	4	20261129.15.1	‘g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0’	OK	0	0	0	22871

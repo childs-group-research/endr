@@ -23,6 +23,20 @@ Across the 104 headline settings, the geometric mean of auto/fastest was 1.008 o
 
 The 512-species, 15%-connectance linear first-run profile spent 51.7 ms in the R build, including 27.6 ms in trophic levels, then 1.80 ms preparing 2,276,460 bytes of native storage. Integration took 15.8 ms and the time outside build and integration was 15.1 ms. At 8% connectance (seed 41081), dense producer competition raised the signed occupancy from 16.05% to 22.25% and switched automatic selection from sparse to dense. [Storage and solver profiles](macos-arm64/profiles.tsv)
 
+## Hosted release comparisons
+
+On 5 December 2026, macOS, Windows and Ubuntu runners measured three fixed linear webs at seed 41081 with R 4.6.2, deSolve 1.42 and RcppEigen 0.5.0.1-1. All 360 timed public calls and the 27 native candidate comparisons passed their numerical checks. Each native solve used the registered LSODAR callbacks. The largest saved-state discrepancy was `6.86e-8` times its coordinate's tolerance. R did not identify the BLAS library on Windows. [Workflow run](https://github.com/childs-group-research/endr/actions/runs/47548343230) · [Runner and package versions](hosted/environment.tsv) · [Numerical comparisons](hosted/accuracy.tsv)
+
+Each cell gives geometric-mean milliseconds for an automatic first run / model reuse over five matched blocks. The headings give the occupancy of the signed interaction matrix. At 512 species, dense producer competition raised occupancy to 22.25% on a web with 8% trophic connectance. The dense plan retained 2,203,060 bytes on all three runners. [Paired intervals and R reference times](hosted/comparisons.tsv) · [Raw timings](hosted/timings.tsv.gz) · [Storage and solver profiles](hosted/profiles.tsv)
+
+| Release runner | 128 species, 16.20%, sparse | 128 species, 24.19%, dense | 512 species, 22.25%, dense |
+|---|---:|---:|---:|
+| macOS arm64 | 22.38 / 8.33 | 22.06 / 7.53 | 181.46 / 56.12 |
+| Windows x86-64 | 20.50 / 7.04 | 24.68 / 6.91 | 129.05 / 57.54 |
+| Ubuntu x86-64 | 28.86 / 8.66 | 28.71 / 8.15 | 99.78 / 39.55 |
+
+The paired interval established the 5% margin for Windows reuse at 128 species and 24.19% occupancy. On macOS, reuse of that same web took 7.53 ms with automatic dense selection and 5.62 ms with forced sparse (ratio 1.340, 95% interval 1.074–1.671). Both profiles counted 217 RHS calls and 187 root calls. The sparse plan retained 62,220 bytes and the dense plan retained 145,212 bytes. The other 16 intervals include the 1.05 threshold. The automatic geometric mean was faster than the R reference in every first-run and reuse comparison. [Paired results](hosted/comparisons.tsv) · [Component timings](hosted/profiles.tsv)
+
 ## Reproducing a run
 
 Use an optimised installed build and an R library containing the reference revision. The driver needs the development dependency `callr`. The commands below use two temporary libraries and run from the repository root. Preserve the resulting study directory to review or resume a run.

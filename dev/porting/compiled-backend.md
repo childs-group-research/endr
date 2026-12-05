@@ -108,7 +108,7 @@ Report elapsed milliseconds by workload, topology seed and first/reuse case. For
 
 On the brief's M2 Pro, 512-species first/reuse times in milliseconds for three links/species were 46.3/9.9 grouped bioenergetic, 47.9/7.8 sparse linear and 68.7/22.0 sparse four-layer classic. At 15% connectance they were 107.4/53.6, 97.3/32.2 (dense linear) and 195.6/145.2 respectively. Use these as historical comparisons. The optional `compiled-evidence.zip` and `portfolio-evidence.zip` contain frozen inputs and study measurements. Ordinary tests use committed fixtures and deterministic R recipes in the checkout.
 
-The local implementation study completed 214 workloads on macOS arm64. The benchmark record contains the 512-species comparisons, per-seed paired intervals, raw matched blocks, storage measurements and component timings. The representative cutoff and memory comparisons can run alongside the installed-package checks on the remaining target platforms. [Measured results and reproduction commands](../benchmarks/README.md)
+The local implementation study completed 214 workloads on macOS arm64. The benchmark record contains the 512-species comparisons, per-seed paired intervals, raw matched blocks, storage measurements and component timings. Three hosted release builds repeated the representative cutoff and memory comparisons. [Measured results and reproduction commands](../benchmarks/README.md)
 
 ## Installed package and handoff
 
@@ -127,4 +127,10 @@ A fresh R process loaded the installed package and resolved `endr_rhs`, `endr_ro
 | LSODAR | 0.693147210452 | 56 | 30 |
 | RADAU | 0.693147153977 | 103 | 19 |
 
-The hosted macOS, Windows and Linux checks and the representative platform timings remain open under `backend-installed-release`. The benchmark instructions include a three-case filter covering the signed-density cutoff and dense storage. [Benchmark driver and reproduction commands](../benchmarks/README.md)
+### Hosted release checks on 5 December 2026
+
+The five installed-package jobs passed with deSolve 1.42. macOS arm64, Windows x86-64 and Ubuntu x86-64 ran R 4.6.2. Ubuntu also ran R 4.5.3 and R-devel revision 91029. Each reported 22,871 passing expectations, zero skips and a package check with zero errors, warnings or notes. In a fresh process each installation resolved the registered routines with arities 6, 7 and 5. Both solvers recorded a real removal and returned biomass `c(1, 0, 0)`. The largest absolute error across the ten removal times was `2.99e-8` against the `1e-7` tolerance. [CI run](https://github.com/childs-group-research/endr/actions/runs/47548343230) · [Checks and toolchains](../benchmarks/hosted/checks.tsv) · [Callback measurements](../benchmarks/hosted/crossings.tsv)
+
+The first matrix build exposed the removal of `MappedSparseMatrix` in RcppEigen 0.5.0.1-1. Model preparation now reads the column-compressed input through `Eigen::Map<Eigen::SparseMatrix<double>>` before copying it into the plan's row-major storage. The corrected build also passed the local package check with RcppEigen 0.3.4.0.2. The three hosted release builds completed the cutoff and allocation comparisons, including the slower macOS reuse case. [Compatibility fix](https://github.com/childs-group-research/endr/commit/b33da1dd69fbb4f42e799c7fecdff48579451b7b) · [Platform timings](../benchmarks/README.md#hosted-release-comparisons)
+
+The final interface check compared all 79 public function signatures and their existing defaults with the pre-refactor R package. The additions are the `backend` arguments and `backend_info()`. For the pinned Julia three-species pipeline at time 500, the relative biomass-vector errors on both solvers were `7.36e-5` with default feeding and `1.35e-9` with classic feeding. The upstream tolerance is `1e-3`. The porting coverage check also validates all 704 construction fixtures and their inventory links. [Julia pipeline](../../upstream/EcologicalNetworksDynamics.jl/test/user/06-basic_pipelines.jl) · [Construction cases](../../tests/testthat/fixtures/model-combinations/README.md)

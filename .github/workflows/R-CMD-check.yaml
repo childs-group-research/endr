@@ -31,8 +31,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -43,29 +41,10 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: |
-            any::rcmdcheck
-            any::callr
+          extra-packages: any::rcmdcheck
           needs: check
 
       - uses: r-lib/actions/check-r-package@v2
         with:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
-
-      - name: Verify installed callbacks and measure release builds
-        if: github.head_ref == 'codex/compiled-backend-review'
-        shell: bash
-        run: Rscript --vanilla dev/benchmarks/hosted-release.R check/endr.Rcheck "${{ matrix.config.r }}"
-
-      - name: Save platform evidence
-        if: always() && github.head_ref == 'codex/compiled-backend-review'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: endr-platform-${{ matrix.config.os }}-${{ matrix.config.r }}
-          path: |
-            platform-evidence/check.txt
-            platform-evidence/00check.log
-            platform-evidence/crossings.tsv
-            platform-evidence/study/*.tsv
-          if-no-files-found: ignore
