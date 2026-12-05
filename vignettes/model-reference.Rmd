@@ -91,6 +91,13 @@ pool. `state_index()` orders species first. `as.data.frame()` includes
 `time`, `compartment`, `name`, and `value` for long-format analysis.
 [Reading community change](community-change.html)
 
+Use `backend_info(model)` to see the model's default derivative backend and
+`backend_info(run)` for the backend used by a particular simulation. A run
+inherits the built model's selection. Passing `backend = "auto"` selects again
+using its realised coefficients. If a signed logistic-linear coefficient exceeds
+the range of a double, automatic selection explains the switch to R in a console
+message.
+
 ## Frequently used defaults
 
 | Choice | Default and interpretation |
@@ -117,7 +124,7 @@ use its R help, for example `help("refuge_layer", package = "endr")`.
 | [Add nutrient pools and uptake](producer-growth.html) | `nutrient_intake()`, `nutrient_nodes()`, `nutrient_turnover()`, `nutrient_supply()`, `nutrient_concentration()`, `nutrient_half_saturation()` |
 | [Calculate rates from traits and temperature](traits-temperature.html) | `body_mass()`, `metabolic_class()`, `metabolism()`, `mortality()`, `allometry()`, `temperature()` |
 | [Declare or inspect other interactions](interaction-layers.html) | `competition_layer()`, `facilitation_layer()`, `refuge_layer()`, `interference_layer()`, `nontrophic_layers()`, `layer_topology()`, `layer_intensity()`, `layer_functional_form()`, `potential_links()`, `layer_links()` |
-| [Run a model through disturbances](disturbance-extinction.html) | `simulate_model()`, `solver_control()`, `extinction_control()`, `steady_state_control()`, `state_event()`, `extinctions()` |
+| [Run a model through disturbances](disturbance-extinction.html) | `simulate_model()`, `backend_info()`, `solver_control()`, `extinction_control()`, `steady_state_control()`, `state_event()`, `extinctions()` |
 | [Read trajectories and measure the community](community-change.html) | `state_index()`, `biomass_matrix()`, `nutrient_matrix()`, `richness()`, `persistence()`, `total_biomass()`, `shannon_diversity()`. Use `print()`, `plot()`, and `as.data.frame()` on a solution. |
 | [Inspect surviving connections](community-change.html) | `get_topology()`, `live_nodes()`, `n_live()`, `adjacency_matrix()`, `disconnected_components()`, `isolated_producers()`, `starving_consumers()`, `remove_species()` |
 | [Draw a web and reuse it](uncertain-webs.html) | `cascade_model()`, `niche_model()`, `model_recipe()` |

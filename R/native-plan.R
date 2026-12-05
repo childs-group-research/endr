@@ -104,6 +104,11 @@ restore_native_model <- function(model) {
 #' automatic selection uses R and emits a console message with the reason.
 #' An explicit sparse or dense request then raises an input error.
 #'
+#' Sparse is eligible for every native-capable built-in model. Grouped requires
+#' bioenergetic feeding. Dense is eligible at any size for fixed logistic-linear
+#' models with representable coefficients. Scheduled R interventions work with
+#' each native kernel.
+#'
 #' @param x A built model or a solution from [simulate_model()].
 #' @return A list with the requested and effective backend, signed matrix
 #'   density when applicable and a reason for a fallback or pending choice.

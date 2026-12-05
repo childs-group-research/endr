@@ -113,3 +113,18 @@ The local implementation study completed 214 workloads on macOS arm64. The bench
 ## Installed package and handoff
 
 Document the selector, inheritance, eligibility, fallback and read-only diagnostic beside the public R functions. Regenerate `man/` and `NAMESPACE` with `devtools::document()` and add the user-visible `NEWS.md` entry. Run `devtools::test()`, the contributor package check with vignettes, and a fresh-process installed-package smoke test that resolves all three registered names and observes a real removal with each root ABI. Use the existing macOS, Windows and Linux R check matrix. Report tested R/deSolve versions, failures, warnings, skips, first/reuse results and platform coverage when handing off a task. [Contributor checks](../../CONTRIBUTING.md#developing-and-checking-a-change) · [Check matrix](../../.github/workflows/R-CMD-check.yaml)
+
+### Local release check on 5 December 2026
+
+On macOS 26.7.3 arm64, R 4.5.3 and deSolve 1.42 passed all 265 tests (22,871 expectations, zero skips or test warnings). The installed-package check with vignettes finished with zero errors, warnings or notes. All 11 vignettes rebuilt. The recipe example verifies that the two construction styles give identical recipes, resolved components and biomass trajectories. [Recipe example](../../vignettes/model-recipes.Rmd) · [Backend help](../../man/backend_info.Rd)
+
+The package compiled with Apple clang 21.0.0 and the macOS 27.0 SDK. The local check used the SDK's C++ header directory and Quarto's bundled Pandoc. Apple clang emitted unused-variable diagnostics in the RcppEigen 0.3.4.0.2 headers. The first check, with restricted network access, reported notes about the time service and an Xcode cache file. A fresh check with network access returned `Status: OK`.
+
+A fresh R process loaded the installed package and resolved `endr_rhs`, `endr_root_lsodar` and `endr_root_radau` with 6, 7 and 5 arguments. A decay from 1 at unit mortality crossed a biomass threshold of 0.5 within `1e-7` of `log(2)` on both methods. Both recorded one threshold removal and returned biomass `c(1, 0, 0)` at times 0, 1 and 2. [Installed-process regression](../../tests/testthat/fixtures/resume-native-model.R)
+
+| Solver | Removal time | RHS calls | Root calls |
+|---|---:|---:|---:|
+| LSODAR | 0.693147210452 | 56 | 30 |
+| RADAU | 0.693147153977 | 103 | 19 |
+
+The hosted macOS, Windows and Linux checks and the representative platform timings remain open under `backend-installed-release`. The benchmark instructions include a three-case filter covering the signed-density cutoff and dense storage. [Benchmark driver and reproduction commands](../benchmarks/README.md)

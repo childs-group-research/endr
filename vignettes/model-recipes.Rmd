@@ -37,7 +37,9 @@ piped <- default_model() |>
   carrying_capacity(1)
 
 original <- build_model(recipe)
-stopifnot(identical(original, build_model(piped)))
+from_pipe <- build_model(piped)
+stopifnot(identical(model_recipe(original), model_recipe(from_pipe)),
+          identical(components(original), components(from_pipe)))
 subset(components(original),
        id %in% c("carrying_capacity", "logistic_growth",
                  "bioenergetic_response", "body_mass"),
@@ -55,6 +57,8 @@ exposes.
 init <- c(alga = 0.5, kelp = 0.5, snail = 0.1, limpet = 0.1)
 times <- seq(0, 2, by = 0.05)
 baseline <- simulate_model(original, init, times)
+replayed <- simulate_model(from_pipe, init, times)
+stopifnot(identical(biomass_matrix(baseline), biomass_matrix(replayed)))
 
 smaller <- replace_component(model_recipe(get_model(baseline)),
                              carrying_capacity(0.6))

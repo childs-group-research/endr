@@ -26,6 +26,12 @@ When a signed logistic-linear coefficient exceeds the range of a double,
 automatic selection uses R and emits a console message with the reason.
 An explicit sparse or dense request then raises an input error.
 }
+\details{
+Sparse is eligible for every native-capable built-in model. Grouped requires
+bioenergetic feeding. Dense is eligible at any size for fixed logistic-linear
+models with representable coefficients. Scheduled R interventions work with
+each native kernel.
+}
 \examples{
 spec <- default_model(food_web(list(grazer = "alga")))
 model <- build_model(spec, backend = "sparse")

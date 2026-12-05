@@ -107,6 +107,9 @@ test_that("saved and legacy models recover native storage without redrawing", {
   expect_identical(restored$web, model$trophic$matrix)
   expect_identical(restored$layer, layer_links(model, "facilitation"))
   expect_identical(restored$biomass, biomass_matrix(expected))
+  expect_identical(restored$arity, c(endr_rhs = 6L, endr_root_lsodar = 7L, endr_root_radau = 5L))
+  expect_length(restored$crossings, 2L)
+  expect_true(all(abs(restored$crossings - log(2)) <= 1e-7))
 })
 
 test_that("native root scaling evaluates the slope at every supplied state and excludes pools", {
