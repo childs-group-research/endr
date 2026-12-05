@@ -115,6 +115,12 @@ In Julia, `Foodweb.Matrix(A)` can infer species, `Foodweb.Matrix(A, Species(2))`
 
 The [implementation architecture](../design/implementation-architecture.md) proposes S3 value objects for model composition, one numerical plan per runnable model, a testable derivative function, and a deSolve adapter with run-local event state. It includes a worked comparison against the Julia grazer–alga trajectory and the tests needed before enabling extinction handling.
 
+### Compiled derivative kernels
+
+**Design agreed in the 4 December 2026 implementation brief.** One install-time C++ library supplies three single-threaded kernels behind the deSolve derivative and its method-specific extinction roots. Automatic selection uses grouped feeding for bioenergetic models. Fixed logistic–linear models use dense storage at original richness ≥ 128 and occupancy ≥ 0.20 of the assembled signed interaction matrix. Other native-capable cases use sparse storage. Active custom R layer functions use the existing R equations. LSODAR remains the default integrator, with RADAU available. R owns interventions, solver restarts, steady-state checks and solution construction. [Kernel selection](compiled-backend.md#kernel-selection) · [Downward crossing rule](#accepted-decision-on-extinction-timing)
+
+The proposed `backend` arguments and `backend_info()` accessor follow the brief's suggested public interface. Release criteria include evidence for each eligible forced kernel, installed solver callbacks and first-run and reuse timings. [Compiled backend plan](compiled-backend.md)
+
 ## Reading the porting map
 
 The [porting map](porting-map.tsv) gives the implementation order, prerequisites, acceptance criteria and test paths. For an R-specific choice, its Julia columns identify the reference behaviour and its R criterion states the intended difference. The [contributor workflow](../../CONTRIBUTING.md#choosing-and-handing-off-work) describes how to select, verify and hand off a task.
