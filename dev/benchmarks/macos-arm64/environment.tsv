@@ -1,0 +1,18 @@
+field	value
+sysname	Darwin
+release	25.6.0
+machine	arm64
+R	R version 4.5.3 (2026-03-11)
+deSolve	1.42
+Rcpp	1.1.2
+RcppEigen	0.3.4.0.2
+Matrix	1.7.6
+callr	3.7.6
+BLAS	libRblas.0.dylib
+CXX	clang++ -arch arm64 -std=gnu++17
+CXXFLAGS	-falign-functions=64 -Wall -g -O2
+native_dll_md5	53efaf672f584d60f763df2292b35da2
+native_R_md5	263d518255abef78d1b5ee3c41326ba5
+reference_R_md5	209a73c92d7aadaea2071bd4b38ad877
+driver_md5	7b2d196ce5921f13bed0f1afa5588717
+inputs_md5	b2ae556f1d2aabb6a2f6cd4e191b7e3e

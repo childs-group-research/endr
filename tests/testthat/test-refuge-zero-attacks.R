@@ -39,6 +39,8 @@ test_that("refuge keeps zero attacks at zero independently of the input represen
                  cbind(attack = c(2, 3), exposure = c(0.5, 0)), tolerance = 0, info = input)
 
     control <- refuge_attack_model(inputs[[input]], "default")
+    expect_equal(native_rates(control[["plan"]], state),
+                 c(alga = -2 / 1.5, kelp = -3, snail = 3, urchin = 2 / 1.5), tolerance = 1e-14)
     expect_equal(biomass_rates(0, state, control[["plan"]]),
                  c(alga = -2 / 1.5, kelp = -3, snail = 3, urchin = 2 / 1.5),
                  tolerance = 1e-14, info = input)

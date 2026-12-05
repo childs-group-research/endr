@@ -18,24 +18,37 @@ test_that("both solvers reproduce the entire Julia grazer-alga trajectory", {
     metabolism(species_data$metabolism), mortality(species_data$mortality)
   ))
   expect_identical(trajectory$time, seq(0, 80, by = 0.25))
+  expect_equal(reference_rates(model, initial), c(alga = 0.17, grazer = 0.02), tolerance = 1e-14)
+  fixed <- model_recipe(model)
 
-  for (method in c("lsodar", "radau")) {
-    control <- solver_control(method = method, rtol = 1e-8, atol = 1e-10)
-    run <- simulate_model(model, initial, trajectory$time, solver = control, extinction = NULL)
-    reordered <- simulate_model(model, rev(initial), trajectory$time, solver = control,
-                                extinction = NULL)
-    observed <- biomass_matrix(run)
-    expect_s3_class(run, "end_solution")
-    expect_identical(run$status, "completed")
-    expect_identical(run$time, trajectory$time)
-    expect_identical(run$solver, control)
-    expect_identical(dim(observed), c(321L, 2L))
-    expect_identical(colnames(observed), labels)
-    expect_identical(observed[1, ], initial)
-    expect_true(all(is.finite(observed)))
-    expect_true(all(abs(observed - expected) <= 2e-7 + 1e-6 * abs(expected)),
-                info = method)
-    expect_identical(biomass_matrix(reordered), observed)
+  for (request in c("auto", "grouped", "sparse")) {
+    choice <- select_backend(model[["plan"]], request)
+    slope <- native_rates(model[["plan"]], initial, pointer = choice$pointer)
+    expect_identical(names(slope), labels)
+    expect_true(all(abs(slope - c(0.17, 0.02)) <= 1e-14))
+    for (method in c("lsodar", "radau")) {
+      control <- solver_control(method = method, rtol = 1e-8, atol = 1e-10)
+      run <- simulate_model(model, initial, trajectory$time, solver = control, extinction = NULL,
+                            backend = request)
+      reordered <- simulate_model(fixed, rev(initial), trajectory$time, solver = control,
+                                  extinction = NULL, backend = request)
+      for (result in list(run, reordered)) {
+        expect_gt(result$native_calls[["rhs"]], 0)
+        expect_identical(backend_info(result)$effective, if (request == "auto") "grouped" else request)
+        observed <- biomass_matrix(result)
+        expect_s3_class(result, "end_solution")
+        expect_identical(result$status, "completed")
+        expect_identical(result$time, trajectory$time)
+        expect_identical(result$solver, control)
+        expect_identical(dim(observed), c(321L, 2L))
+        expect_identical(colnames(observed), labels)
+        expect_identical(observed[1, ], initial)
+        expect_true(all(is.finite(observed)))
+        expect_true(all(abs(observed - expected) <= 2e-7 + 1e-6 * abs(expected)),
+                    info = paste(request, method))
+      }
+      expect_identical(biomass_matrix(reordered), biomass_matrix(run))
+    }
   }
 })
 

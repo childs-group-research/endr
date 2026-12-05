@@ -40,7 +40,8 @@ combination_spec <- function(case) {
 }
 
 expect_combination_run <- function(case) {
-  model <- build_model(combination_spec(case))
+  spec <- combination_spec(case)
+  model <- build_model(spec)
   label <- paste(unlist(case[1:6], use.names = FALSE), collapse = "/")
   providers <- components(model)
   growth_id <- c(logistic = "logistic_growth", nutrient = "nutrient_intake")[[case$resolved_growth]]
@@ -75,17 +76,32 @@ expect_combination_run <- function(case) {
   expect_identical(names(rates), names(state), info = label)
   # Per-coordinate tolerances are those of the pinned fixture (README.md).
   expect_true(all(abs(rates - slope) <= 1e-12 + 1e-9 * abs(slope)), info = label)
-  for (method in c("lsodar", "radau")) {
-    solver <- solver_control(method = method, rtol = 1e-9, atol = 1e-11)
-    run <- simulate_model(model, combination_initial, c(0, 0.25), nutrients = nutrients,
-                          solver = solver, extinction = NULL, show_degenerated = FALSE)
-    info <- paste(label, method)
-    expect_identical(run$time, c(0, 0.25), info = info)
-    expect_identical(state_index(run)$name, names(state), info = info)
-    values <- cbind(biomass_matrix(run), nutrient_matrix(run))
-    expect_identical(values[1L, ], state, info = info)
-    expect_true(all(abs(values[2L, ] - terminal) <= 1e-8 + 1e-6 * abs(terminal)), info = info)
-    expect_identical(nrow(extinctions(run)), 0L, info = info)
+  forced <- switch(case$resolved_feeding, bioenergetic = c("grouped", "sparse"),
+                   classic = "sparse", linear = if (length(nutrients)) "sparse" else c("sparse", "dense"))
+  for (request in c("auto", forced)) {
+    kernel <- if (request == "auto") forced[1L] else request
+    choice <- select_backend(model[["plan"]], request)
+    compiled <- native_rates(model[["plan"]], state, pointer = choice$pointer)
+    expect_identical(names(compiled), names(state), info = label)
+    expect_true(all(abs(compiled - slope) <= 1e-12 + 1e-9 * abs(slope)), info = label)
+    for (method in c("lsodar", "radau")) {
+      solver <- solver_control(method = method, rtol = 1e-9, atol = 1e-11)
+      for (input in list(model, spec)) {
+        info <- paste(label, request, method, class(input))
+        run <- simulate_model(input, combination_initial, c(0, 0.25), nutrients = nutrients,
+                              solver = solver, extinction = NULL, backend = request,
+                              show_degenerated = FALSE)
+        expect_identical(backend_info(run)$effective, kernel, info = info)
+        expect_true(run$native_calls[["rhs"]] > 0, info = info)
+        expect_identical(run$status, "completed", info = info)
+        expect_identical(run$time, c(0, 0.25), info = info)
+        expect_identical(state_index(run)$name, names(state), info = info)
+        values <- cbind(biomass_matrix(run), nutrient_matrix(run))
+        expect_identical(values[1L, ], state, info = info)
+        expect_true(all(abs(values[2L, ] - terminal) <= 1e-8 + 1e-6 * abs(terminal)), info = info)
+        expect_identical(nrow(extinctions(run)), 0L, info = info)
+      }
+    }
   }
   invisible(rates)
 }
@@ -158,6 +174,8 @@ test_that("all full-layer subsets reproduce their directed effects on logistic-c
 })
 
 test_that("all rejected combinations fail during construction for the reference reason", {
+  expect_identical(nrow(combination_cases), 704L)
+  expect_identical(sum(combination_cases$outcome == "run"), 186L)
   rejected <- subset(combination_cases, outcome != "run")
   expect_identical(sum(rejected$outcome == "temperature-guard"), 128L)
   expect_identical(sum(rejected$outcome == "layer-conflict"), 390L)

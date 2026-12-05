@@ -1,0 +1,4 @@
+all: $(SHLIB)
+
+native-plan.o rates.o callbacks.o grouped.o: backend.h
+rates.o callbacks.o grouped.o: rates.h

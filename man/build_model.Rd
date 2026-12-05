@@ -4,7 +4,7 @@
 \alias{build_model}
 \title{Build an ecological model}
 \usage{
-build_model(spec, seed = NULL)
+build_model(spec, seed = NULL, backend = "auto")
 }
 \arguments{
 \item{spec}{A specification from \code{\link[=model_spec]{model_spec()}} or \code{\link[=default_model]{default_model()}}.}
@@ -12,6 +12,10 @@ build_model(spec, seed = NULL)
 \item{seed}{An optional integer seed for sampling a random topology.
 A seeded build restores the caller's random-number stream on return,
 including after a failed draw. An unseeded draw advances that stream.}
+
+\item{backend}{The default derivative backend. Choose \code{"auto"} for automatic
+selection or request an eligible \code{"grouped"}, \code{"sparse"} or \code{"dense"}
+kernel. See \code{\link[=backend_info]{backend_info()}} for the selection rules.}
 }
 \value{
 An \code{end_model}. Inspect the ordered labels with \code{model$species$names}

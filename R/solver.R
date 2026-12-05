@@ -40,7 +40,14 @@ solver_control <- function(engine = "deSolve", method = "lsodar", rtol = 1e-8,
                  atol = as.double(atol), options = options), class = "end_solver_control")
 }
 
-solve_segment <- function(plan, initial, times, solver, live, threshold) {
+with_native_segment <- function(segment, code) {
+  previous <- .Call(C_endr_bound_segment)
+  on.exit(.Call(C_endr_bind_segment, previous))
+  .Call(C_endr_bind_segment, segment)
+  force(code)
+}
+
+solve_segment <- function(plan, initial, times, solver, live, threshold, native = plan$cache$pointer) {
   controls <- solver_control(solver$engine, solver$method, solver$rtol, solver$atol,
                              solver$options)
   times <- as.double(times)
@@ -53,11 +60,19 @@ solve_segment <- function(plan, initial, times, solver, live, threshold) {
               "end_solver_error", engine = controls$engine, method = controls$method,
               last_time = last_time, backend_message = diagnostic)
   }
-  rates <- function(t, y) biomass_rates(t, y, plan, live = live)
-  rhs <- function(t, y, parms) list(rates(t, y))
-  args <- c(list(y = initial, times = times, func = rhs, parms = plan,
-                 method = controls$method, rtol = controls$rtol, atol = controls$atol),
-            controls$options)
+  args <- c(list(y = initial, times = times, method = controls$method,
+                 rtol = controls$rtol, atol = controls$atol), controls$options)
+  segment <- NULL
+  if (is.null(native)) {
+    rates <- function(t, y) biomass_rates(t, y, plan, live)
+    args$func <- function(t, y, parms) list(rates(t, y))
+    args$parms <- plan
+  } else {
+    segment <- .Call(C_endr_segment, native, live, as.double(initial), as.double(threshold))
+    rates <- function(t, y) .Call(C_endr_segment_values, segment, as.double(y), FALSE)
+    args <- c(args, list(func = "endr_rhs", dllname = "endr", parms = numeric(),
+                         initfunc = NULL, nout = 0L))
+  }
   # LSODAR normally interpolates back to the last output after stepping
   # beyond it. The pre-intervention model is valid only through this boundary.
   if (controls$method == "lsodar") args$tcrit <- times[length(times)]
@@ -76,14 +91,23 @@ solve_segment <- function(plan, initial, times, solver, live, threshold) {
         args$hini <- min(c(args$hini, first))
       }
     }
-    args$rootfunc <- function(t, y, parms) {
-      downward_root_values(y[active] - threshold[active], rates(t, y)[active], start_gap)
+    if (is.null(segment)) {
+      args$rootfunc <- function(t, y, parms) {
+        downward_root_values(y[active] - threshold[active], rates(t, y)[active], start_gap)
+      }
+    } else {
+      args$rootfunc <- paste0("endr_root_", controls$method)
+      args$nroot <- length(active)
     }
     args$events <- list(func = function(t, y, parms) y, root = TRUE,
                         terminalroot = seq_along(active))
   }
+  integrate <- function() {
+    if (is.null(segment)) do.call(deSolve::ode, args)
+    else with_native_segment(segment, do.call(deSolve::ode, args))
+  }
   out <- tryCatch(
-    withCallingHandlers(do.call(deSolve::ode, args), warning = function(w) {
+    withCallingHandlers(integrate(), warning = function(w) {
       backend_warnings <<- c(backend_warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     }),
@@ -174,5 +198,6 @@ solve_segment <- function(plan, initial, times, solver, live, threshold) {
   for (note in unique(backend_warnings)) warning(note, call. = FALSE)
   states[states < 0] <- 0
   dimnames(states) <- list(NULL, c(plan$labels, plan$nutrient_labels))
-  list(time = observed, states = states, extinct = extinct)
+  counts <- if (is.null(segment)) c(rhs = 0, root = 0) else .Call(C_endr_segment_counts, segment)
+  list(time = observed, states = states, extinct = extinct, native_calls = counts)
 }

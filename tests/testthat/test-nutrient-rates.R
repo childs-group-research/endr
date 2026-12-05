@@ -73,6 +73,33 @@ test_that("an empty nutrient pool halts growth even at zero half-saturation", {
                c(alga = 6, N = 0.25, P = -1.5), tolerance = 0)
 })
 
+test_that("depletion at zero half-saturation retains the last valid saved time", {
+  law <- nutrient_intake(2, growth_rate = 2, half_saturation = 0, turnover = c(0.5, 0),
+                         supply = 4, concentration = 0.25)
+  spec <- default_model(species("plant"), food_web(matrix(FALSE, 1, 1)), law, metabolism(0), mortality(0))
+  model <- build_model(spec)
+  times <- seq(0, 2, by = 0.125)
+  state <- setNames(c(1, 0, 1), c("plant", model[["plan"]]$nutrient_labels))
+  expect_equal(unname(reference_rates(model, state)), c(0, 2, 0), tolerance = 0)
+  for (method in c("lsodar", "radau")) {
+    solver <- solver_control(method = method)
+    reference <- expect_error(integrate_states(model, state, times, solver, extinction_control(),
+                                                NULL, list(), native = NULL), class = "end_solver_error")
+    expect_identical(reference$last_time, 0.75)
+    for (request in c("auto", "grouped", "sparse")) {
+      ptr <- select_backend(model[["plan"]], request)$pointer
+      expect_equal(unname(native_rates(model[["plan"]], state, pointer = ptr)), c(0, 2, 0), tolerance = 0)
+      for (input in list(spec, model)) {
+        err <- expect_error(simulate_model(input, 1, times, nutrients = c(0, 1), solver = solver,
+                                          backend = request), class = "end_solver_error")
+        expect_identical(err$method, method)
+        expect_identical(err$last_time, reference$last_time)
+        expect_identical(err$backend_message, reference$backend_message)
+      }
+    }
+  }
+})
+
 test_that("an initially empty nutrient pool recovers through supply over time", {
   law <- nutrient_intake("N", growth_rate = 1, half_saturation = 1, turnover = 0.5,
                          supply = 4, concentration = 0)

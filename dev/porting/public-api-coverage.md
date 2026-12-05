@@ -81,6 +81,12 @@ The 4 December 2026 review matched the 120 exported bindings against a fresh cen
 
 `component_catalog("nutrient_intake")` lists `nutrient_nodes` under both `can_imply` and `can_embed`. For an explicitly supplied `nutrient_intake()`, both `blueprint_children()` and the built model’s `components()` report the one-nutrient-per-producer fallback as `"implied"`. With two producers this yields two nutrient nodes. Passing `nodes = nutrient_nodes(1)` yields one node with origin `"embedded"`. When another component supplies the nodes, its provider path identifies their source. [R regression tests](../../tests/testthat/test-nutrient-node-provenance.R)
 
+## Compiled derivative coverage
+
+The compiled backend adds R implementation tasks to the queue. The existing verified law, solver and event rows provide the comparison behaviour. The new rows require independent R and fixture comparisons, evidence that deSolve called each intended native routine, and an installed-package check. Use the same committed Julia fixtures from a clone with the submodule uninitialised. [Compiled backend plan](compiled-backend.md) · [Numerical acceptance](compiled-backend.md#numerical-acceptance)
+
+The [framework inventory](coverage-framework.tsv) links resolved law pairs, layer subsets and model ownership to their compiled tests. The [simulation inventory](coverage-simulation.tsv) links solver and extinction contracts and includes R-extension records for kernel selection, registered callbacks and full-call timings. The binding index continues to enumerate the pinned Julia exports.
+
 ## Keeping the coverage current
 
 1. When adding or splitting a behaviour, update its queue row and the `behaviour_ids` on the relevant inventory records. An inventory record can describe several tasks. Verify the part assigned to each task and preserve remaining decision gates.

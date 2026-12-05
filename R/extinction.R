@@ -67,7 +67,9 @@ extinction_log <- function(labels, dates, causes) {
              cause = causes[indices], row.names = NULL, stringsAsFactors = FALSE)
 }
 
-integrate_states <- function(model, state, times, solver, control, steady_state, events) {
+integrate_states <- function(model, state, times, solver, control, steady_state, events,
+                             native = model[["plan"]]$cache$pointer) {
+  calls <- c(rhs = 0, root = 0)
   plan <- model[["plan"]]
   species <- plan$labels
   positions <- seq_along(species)
@@ -157,7 +159,8 @@ integrate_states <- function(model, state, times, solver, control, steady_state,
       boundary <- if (pending_event) schedule$time[next_event] else end
       requested <- c(current, times[times > current & times < boundary], boundary)
     }
-    segment <- solve_segment(plan, state, requested, solver, live, threshold)
+    segment <- solve_segment(plan, state, requested, solver, live, threshold, native)
+    calls <- calls + segment$native_calls
     last <- length(segment$time)
     reached <- segment$time[last]
     removed <- segment$extinct
@@ -181,5 +184,6 @@ integrate_states <- function(model, state, times, solver, control, steady_state,
     times <- times[saved]
     states <- states[saved, , drop = FALSE]
   }
-  list(time = times, states = states, status = status, log = extinction_log(species, dates, causes))
+  list(time = times, states = states, status = status, log = extinction_log(species, dates, causes),
+       native_calls = calls)
 }

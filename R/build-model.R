@@ -12,11 +12,14 @@
 #' @param seed An optional integer seed for sampling a random topology.
 #'   A seeded build restores the caller's random-number stream on return,
 #'   including after a failed draw. An unseeded draw advances that stream.
+#' @param backend The default derivative backend. Choose `"auto"` for automatic
+#'   selection or request an eligible `"grouped"`, `"sparse"` or `"dense"`
+#'   kernel. See [backend_info()] for the selection rules.
 #' @return An `end_model`. Inspect the ordered labels with `model$species$names`
 #'   and the labelled sparse logical adjacency with `model$trophic$matrix`.
 #' @seealso [has_component()], [check_model()]
 #' @export
-build_model <- function(spec, seed = NULL) {
+build_model <- function(spec, seed = NULL, backend = "auto") {
   if (missing(spec) || !inherits(spec, "end_spec")) {
     end_abort("Supply a model specification from model_spec().")
   }
@@ -48,11 +51,15 @@ build_model <- function(spec, seed = NULL) {
     end_abort("A default model needs a food web.", "end_missing_component", missing = "food_web")
   }
   resolved <- resolve_ecology(spec, layout$properties, layout$records)
-  structure(list(recipe = spec, sampled_food_web = !is.null(sampled_web),
+  model <- structure(list(recipe = spec, sampled_food_web = !is.null(sampled_web),
                  providers = resolved$paths, records = resolved$records,
                  properties = resolved$properties, parameters = resolved$parameters,
                  nutrient_links = resolved$nutrient_links, layers = resolved$layers,
                  plan = resolved$plan), class = "end_model")
+  model <- prepare_model_backend(model, check_backend_request(backend))
+  notice <- model[["plan"]]$cache$notice
+  if (!is.null(notice)) message(notice)
+  model
 }
 
 is_random_web <- function(bp) {

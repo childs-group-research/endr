@@ -13,6 +13,7 @@ test_that("simulation rejects structurally valid models outside the active equat
   )
   for (id in names(invalid)) {
     model <- build_model(invalid[[id]])
+    expect_null(model[["plan"]]$cache)
     expect_identical(check_model(model, for_simulation = FALSE), model)
     readiness <- expect_error(check_model(model), class = "end_input_error")
     expect_identical(readiness$id, id)

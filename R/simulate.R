@@ -26,6 +26,9 @@
 #' @param show_degenerated A single logical. By default, report an empty or
 #'   disconnected final topology, isolated producers and starving consumers
 #'   in one message. Use [get_topology()] to inspect the final live graph.
+#' @param backend An optional derivative backend as in [build_model()]. Omit it
+#'   to inherit a built model's selection. An explicit `"auto"` selects again
+#'   using the realised model. An override applies only to this simulation.
 #' @return An `end_solution` with saved `time`, `status` and `solver`.
 #'   Status is `"steady_state"` when the stopping criterion is met, including
 #'   at the final observation, and `"completed"` for other successful runs.
@@ -40,7 +43,8 @@
 #' @export
 simulate_model <- function(model, initial, times, ..., nutrients = NULL,
                            solver = solver_control(), extinction = extinction_control(),
-                           steady_state = NULL, events = list(), show_degenerated = TRUE) {
+                           steady_state = NULL, events = list(), show_degenerated = TRUE,
+                           backend = "auto") {
   if (...length()) end_abort("Unknown simulation argument. Pass solver settings in solver_control().")
   if (!is.logical(show_degenerated) || length(show_degenerated) != 1L ||
       !is.null(dim(show_degenerated)) || is.na(show_degenerated)) {
@@ -56,8 +60,16 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
     steady_state <- steady_state_control(steady_state$atol, steady_state$rtol, steady_state$consecutive)
   }
   if (!inherits(solver, "end_solver_control")) end_abort("Supply a solver_control() object.")
-  if (inherits(model, "end_spec")) model <- build_model(model)
+  inherit_backend <- missing(backend)
+  from_spec <- inherits(model, "end_spec")
+  if (from_spec) {
+    model <- build_model(model, backend = backend)
+    inherit_backend <- TRUE
+  }
   check_model(model)
+  model <- restore_native_model(model)
+  choice <- if (inherit_backend) model[["plan"]]$cache else
+    select_backend(model[["plan"]], check_backend_request(backend))
   if (!is.numeric(times) || !is.null(dim(times)) || length(times) < 2L ||
       any(!is.finite(times)) || is.unsorted(times, strictly = TRUE)) {
     end_abort("Supply at least two finite, strictly increasing observation times.")
@@ -73,11 +85,16 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
     end_abort("This growth law has no nutrient states. Supply nutrients = NULL.")
   }
   if (length(nutrient_labels)) nutrients <- align_initial_state(nutrients, nutrient_labels, "nutrients")
-  run <- integrate_states(model, c(biomass, nutrients), times, solver, extinction, steady_state, events)
+  if (!from_spec && !is.null(choice$notice)) message(choice$notice)
+  run <- integrate_states(model, c(biomass, nutrients), times, solver, extinction,
+                          steady_state, events, native = choice$pointer)
+  info <- choice$info
+  info$adapter <- if (is.null(choice$pointer)) "r" else "native"
   species_columns <- seq_along(biomass)
   nutrient_columns <- length(biomass) + seq_along(nutrient_labels)
   solution <- structure(
     list(time = run$time, status = run$status, solver = solver, model = model,
+         backend = info, native_calls = run$native_calls,
          extinction = extinction, steady_state = steady_state, events = events, extinctions = run$log,
          biomass = run$states[, species_columns, drop = FALSE],
          nutrients = run$states[, nutrient_columns, drop = FALSE]),
