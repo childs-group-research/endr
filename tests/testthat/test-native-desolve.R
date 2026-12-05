@@ -48,7 +48,7 @@ test_that("native restarts apply continuous removals and off-grid interventions 
 test_that("native bindings restore the previous owner after errors and interrupts", {
   a <- decay_model()
   b <- decay_model(2)
-  segment <- function(m) .Call(C_endr_segment, m[["plan"]]$cache$sparse, TRUE, 1, numeric())
+  segment <- function(m) .Call(C_endr_segment, m[["plan"]]$cache$pointer, TRUE, 1, numeric())
   outer <- segment(a)
   with_native_segment(outer, {
     for (class in c("error", "interrupt")) {
@@ -83,21 +83,23 @@ test_that("saved and legacy models recover native storage without redrawing", {
   model <- build_model(spec, seed = 3)
   expected <- simulate_model(model, 0.3, c(0, 0.1), show_degenerated = FALSE)
   legacy <- model
+  legacy[["backend"]] <- NULL
   legacy[["plan"]][["cache"]] <- NULL
   legacy_run <- simulate_model(legacy, 0.3, c(0, 0.1), show_degenerated = FALSE)
   expect_true(all(legacy_run$native_calls > 0))
   expect_identical(biomass_matrix(legacy_run), biomass_matrix(expected))
   serialized <- serialize(model, NULL)
   copy <- unserialize(serialized)
-  expect_false(.Call(C_endr_plan_alive, copy[["plan"]]$cache$sparse))
+  expect_false(.Call(C_endr_plan_alive, copy[["plan"]]$cache$pointer))
   simulate_model(copy, 0.3, c(0, 0.1), show_degenerated = FALSE)
-  expect_true(.Call(C_endr_plan_alive, copy[["plan"]]$cache$sparse))
+  expect_true(.Call(C_endr_plan_alive, copy[["plan"]]$cache$pointer))
 
   input <- tempfile()
   output <- tempfile()
   on.exit(unlink(c(input, output)))
-  saveRDS(list(model = model, libraries = .libPaths(), package = system.file(package = "endr")), input)
-  args <- shQuote(c(test_path("fixtures", "resume-native-model.R"), input, output))
+  saveRDS(model, input)
+  args <- shQuote(c(test_path("fixtures", "resume-native-model.R"), input, output,
+                    system.file(package = "endr"), .libPaths()))
   status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", args),
                     stdout = TRUE, stderr = TRUE)
   expect_null(attr(status, "status"), info = paste(status, collapse = "\n"))
@@ -115,7 +117,7 @@ test_that("native root scaling evaluates the slope at every supplied state and e
   initial <- c(1e-12, 0, 1, 0.5, 1)
   threshold <- c(5e-13, 0, 0.5)
   live <- c(TRUE, FALSE, TRUE)
-  segment <- .Call(C_endr_segment, plan$cache$sparse, live, initial, threshold)
+  segment <- .Call(C_endr_segment, plan$cache$pointer, live, initial, threshold)
   active <- which(live)
   for (y in list(initial, c(4.9e-13, 0, 0.51, 0.5, 0.75), c(5e-13, 0, 0.5, 0, 1), initial)) {
     slope <- reference_rates(model, y, live)

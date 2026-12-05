@@ -68,7 +68,7 @@ extinction_log <- function(labels, dates, causes) {
 }
 
 integrate_states <- function(model, state, times, solver, control, steady_state, events,
-                             native = model[["plan"]]$cache$sparse) {
+                             native = model[["plan"]]$cache$pointer) {
   calls <- c(rhs = 0, root = 0)
   plan <- model[["plan"]]
   species <- plan$labels

@@ -14,7 +14,8 @@ simulate_model(
   extinction = extinction_control(),
   steady_state = NULL,
   events = list(),
-  show_degenerated = TRUE
+  show_degenerated = TRUE,
+  backend = "auto"
 )
 }
 \arguments{
@@ -48,6 +49,10 @@ Saved observations show the resulting state.}
 \item{show_degenerated}{A single logical. By default, report an empty or
 disconnected final topology, isolated producers and starving consumers
 in one message. Use \code{\link[=get_topology]{get_topology()}} to inspect the final live graph.}
+
+\item{backend}{An optional derivative backend as in \code{\link[=build_model]{build_model()}}. Omit it
+to inherit a built model's selection. An explicit \code{"auto"} selects again
+using the realised model. An override applies only to this simulation.}
 }
 \value{
 An \code{end_solution} with saved \code{time}, \code{status} and \code{solver}.

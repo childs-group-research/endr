@@ -47,7 +47,7 @@ with_native_segment <- function(segment, code) {
   force(code)
 }
 
-solve_segment <- function(plan, initial, times, solver, live, threshold, native = plan$cache$sparse) {
+solve_segment <- function(plan, initial, times, solver, live, threshold, native = plan$cache$pointer) {
   controls <- solver_control(solver$engine, solver$method, solver$rtol, solver$atol,
                              solver$options)
   times <- as.double(times)

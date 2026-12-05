@@ -182,7 +182,6 @@ resolve_ecology <- function(spec, properties, records) {
     growth <- laws[law_families[laws] == "producer_growth"]
     plan <- make_biomass_plan(adjacency, parameters, response, growth, nutrient_names)
     plan$layers <- Filter(function(layer) layer$active, layers)
-    plan$cache <- prepare_native_cache(plan)
   }
   records <- list(recipes = recipes, paths = paths, origins = origins,
                   declared_paths = vapply(records$entries, `[[`, character(1), "path"))

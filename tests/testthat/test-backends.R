@@ -1,3 +1,95 @@
+test_that("public selection follows realised laws and preserves readiness errors", {
+  cases <- backend_law_cases()
+  for (i in seq_len(nrow(cases))) {
+    spec <- cases$spec[[i]]
+    model <- build_model(spec)
+    expected <- cases$effective[i]
+    expect_identical(backend_info(model)$effective, expected)
+    if (is.na(expected)) {
+      partial <- build_model(spec, backend = "dense")
+      expect_match(backend_info(partial)$reason, "readiness")
+      expect_error(simulate_model(partial, 1, 0:1), class = "end_incomplete_model")
+      next
+    }
+    for (request in c("auto", "grouped", "sparse", "dense")) {
+      advance <- function(x) simulate_model(x, 0.2, c(0, 0.1), backend = request,
+        nutrients = if (length(model[["plan"]]$nutrient_labels)) 1, show_degenerated = FALSE)
+      if (request != "auto" && !request %in% cases$eligible[[i]]) {
+        err <- expect_error(build_model(spec, backend = request), class = "end_input_error")
+        expect_match(conditionMessage(err), cases$growth[i], fixed = TRUE)
+        expect_match(conditionMessage(err), cases$feeding[i], fixed = TRUE)
+        expect_match(conditionMessage(err), paste(c("auto", cases$eligible[[i]]), collapse = ", "))
+        expect_error(advance(model), class = "end_input_error")
+      } else {
+        for (input in list(spec, model)) {
+          run <- advance(input)
+          choice <- backend_info(run)
+          expect_identical(choice$requested, request)
+          expect_identical(choice$effective, if (request == "auto") expected else request)
+          expect_identical(choice$adapter, if (expected == "r") "r" else "native")
+          expect_identical(run$native_calls[["rhs"]] > 0, expected != "r")
+          if (expected == "r") expect_match(choice$reason, "facilitation")
+        }
+      }
+    }
+  }
+  for (invalid in list(NA_character_, "s", "r", "Dense", c("sparse", "dense"), NULL)) {
+    expect_error(build_model(cases$spec[[1]], backend = invalid), class = "end_input_error")
+  }
+  expect_error(backend_info(cases$spec[[1]]), class = "end_input_error")
+})
+
+test_that("omission inherits, explicit auto reselects and overrides preserve previous runs", {
+  model <- build_model(masked_diet_spec(), backend = "sparse")
+  info <- backend_info(model)
+  before <- simulate_model(model, 1, 0:1)
+  auto <- simulate_model(model, 1, 0:1, backend = "auto")
+  expect_identical(backend_info(before)$requested, "sparse")
+  expect_identical(backend_info(before)$effective, "sparse")
+  expect_identical(backend_info(auto)$effective, "grouped")
+  expect_identical(backend_info(model), info)
+  expect_identical(backend_info(get_model(auto)), info)
+  expect_equal(biomass_matrix(auto), biomass_matrix(before), tolerance = 1e-8)
+  expect_false(any(grepl("backend|cache", property_names(model))))
+  expect_error(model$backend)
+  changed <- backend_info(model)
+  changed$effective <- "dense"
+  expect_identical(backend_info(model), info)
+  linear <- build_model(cannibal_spec(), backend = "dense")
+  run <- simulate_model(linear, 1, 0:1, backend = "auto", show_degenerated = FALSE)
+  expect_identical(backend_info(run)$effective, "sparse")
+  expect_identical(backend_info(linear)$effective, "dense")
+})
+
+test_that("a spec run with an explicit backend draws exactly one realised web", {
+  withr::local_preserve_seed()
+  spec <- default_model(food_web("cascade", n_species = 8, connectance = 0.25,
+                                 tol_connectance = 1, reject_if_disconnected = FALSE))
+  set.seed(123)
+  model <- build_model(spec, backend = "sparse")
+  after <- .GlobalEnv$.Random.seed
+  set.seed(123)
+  run <- simulate_model(spec, 0.2, 0:1, backend = "sparse", show_degenerated = FALSE)
+  expect_identical(.GlobalEnv$.Random.seed, after)
+  expect_identical(get_model(run)$trophic$matrix, model$trophic$matrix)
+  simulate_model(model, 0.2, 0:1, backend = "grouped", show_degenerated = FALSE)
+  expect_identical(.GlobalEnv$.Random.seed, after)
+})
+
+test_that("an explicitly installed built-in form uses native callbacks with an R update", {
+  spec <- default_model(food_web(list(snail = "kelp")),
+                        facilitation_layer(list(snail = "kelp"),
+                                           functional_form = default_layer_functions$facilitation))
+  event <- state_event(0.125, function(time, state, model) {
+    state$species["snail"] <- 0
+    state
+  })
+  run <- simulate_model(spec, 0.3, c(0, 0.25), events = list(event), show_degenerated = FALSE)
+  expect_identical(backend_info(run)$effective, "sparse")
+  expect_true(all(run$native_calls > 0))
+  expect_identical(extinctions(run)$cause, "intervention")
+})
+
 test_that("grouped feeding uses the realised diet and efficiencies at every Hill power", {
   labels <- c("p", "fish", "q", "snail")
   web <- species(labels) + food_web(list(fish = c("p", "q"), snail = c("p", "q")))
@@ -50,7 +142,7 @@ test_that("both linear representations use the same signed coefficients and mask
     model <- build_model(spec)
     plan <- model[["plan"]]
     dense <- make_native_plan(plan, "dense")
-    sparse <- plan$cache$sparse
+    sparse <- plan$cache$pointer
     a <- .Call(C_endr_plan_layout, sparse)
     b <- .Call(C_endr_plan_layout, dense)
     expect_identical(b$intrinsic, a$intrinsic)
@@ -99,14 +191,14 @@ test_that("the sparse derivative matches signed and masked R trial states", {
     expect_true(all(abs(compiled - reference) <= 1e-12 + 1e-9 * abs(reference)))
   }
   for (h in c(0, 1.35, 2)) {
-    model <- build_model(masked_diet_spec(h))
+    model <- build_model(masked_diet_spec(h), backend = "sparse")
     for (live in list(c(TRUE, TRUE, TRUE), c(FALSE, TRUE, TRUE), c(TRUE, TRUE, FALSE)))
       check(model, c(0, -0.4, 0.7), live)
   }
   for (e in c(0, 0.6, 1)) {
     model <- build_model(cannibal_spec(e))
     check(model, c(-1, 0.5), c(TRUE, TRUE))
-    signed <- .Call(C_endr_plan_layout, model[["plan"]]$cache$sparse)$signed_matrix
+    signed <- .Call(C_endr_plan_layout, model[["plan"]]$cache$pointer)$signed_matrix
     expect_equal(signed[2, 2], (e - 1) * 0.5)
     expect_equal(Matrix::nnzero(signed), sum(as.matrix(signed) != 0))
   }
@@ -175,8 +267,8 @@ test_that("native plans own zero-based species maps and orient each compact matr
   labels <- c("fish", "kelp", "snail", "reed")
   web <- species(labels) + food_web(list(fish = c("snail", "reed"), snail = "kelp"))
   content <- matrix(1:4 / 10, nrow = 2)
-  mixed <- build_model(default_model(web, nutrient_intake(2, concentration = content)))
-  native <- mixed[["plan"]]$cache$sparse
+  mixed <- build_model(default_model(web, nutrient_intake(2, concentration = content)), backend = "sparse")
+  native <- mixed[["plan"]]$cache$pointer
   expect_type(native, "externalptr")
   layout <- .Call(C_endr_plan_layout, native)
   expect_identical(layout$producer, c(1L, 3L))
@@ -188,7 +280,7 @@ test_that("native plans own zero-based species maps and orient each compact matr
   expect_identical(layout$concentration, content)
   expect_error(.Call(C_endr_plan_layout, new("externalptr")), "Invalid or expired")
   layered <- build_model(default_model(web, facilitation_layer(list(fish = "reed"), intensity = 2)))
-  pressure <- .Call(C_endr_plan_layout, layered[["plan"]]$cache$sparse)$facilitation
+  pressure <- .Call(C_endr_plan_layout, layered[["plan"]]$cache$pointer)$facilitation
   expect_equal(as.numeric(pressure %*% 1:4), c(0, 0, 0, 2))
   expect_null(build_model(model_spec(web))[["plan"]])
   expect_null(build_model(default_model(web, linear_response()))[["plan"]])
@@ -207,7 +299,7 @@ test_that("signed occupancy fixtures straddle both automatic linear cutoffs", {
     occupied <- Matrix::nnzero(-plan$parameters$producers_competition)
     expect_equal(occupied, cases$nnz[i])
     expect_identical(size >= 128 && occupied / size^2 >= 0.20, cases$dense[i])
-    choice <- .Call(C_endr_plan_info, make_native_plan(plan, "auto"))
+    choice <- backend_info(model)
     expect_identical(choice$effective, if (cases$dense[i]) "dense" else "sparse")
     expect_identical(choice$density, occupied / size^2)
   }
