@@ -1,0 +1,108 @@
+#include "backend.h"
+
+namespace endr {
+
+static Vec vector_field(const Rcpp::List& data, const char* name, int size) {
+    Vec values = Rcpp::as<Vec>(data[name]);
+    if (values.size() != size || !values.allFinite())
+        Rcpp::stop("Invalid native vector '%s'.", name);
+    return values;
+}
+
+static Indices indices(SEXP field, int size) {
+    Indices result = Rcpp::as<Indices>(field);
+    for (int& index : result) {
+        if (index < 1 || index > size) Rcpp::stop("Invalid native species index.");
+        --index;
+    }
+    return result;
+}
+
+static Mat nutrient_matrix(const Rcpp::List& parameters, const char* name, int rows, int cols) {
+    Mat value = Rcpp::as<Mat>(parameters[name]);
+    if (value.rows() != rows || value.cols() != cols || !value.allFinite())
+        Rcpp::stop("Invalid producer-by-nutrient matrix '%s'.", name);
+    return value;
+}
+
+static Sparse sparse_matrix(SEXP object, int size) {
+    Eigen::MappedSparseMatrix<double> source = Rcpp::as<Eigen::MappedSparseMatrix<double>>(object);
+    if (source.rows() != size || source.cols() != size) Rcpp::stop("Invalid native matrix dimensions.");
+    return Sparse(source);
+}
+
+Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure) {
+    species = Rf_length(plan["labels"]);
+    pools = Rf_length(plan["nutrient_labels"]);
+    nutrient_growth = Rcpp::as<std::string>(plan["growth"]) == "nutrient_intake";
+    std::string response = Rcpp::as<std::string>(plan["response"]);
+    if (response == "bioenergetic_response") feeding = Feeding::bioenergetic;
+    else if (response == "classic_response") feeding = Feeding::classic;
+    else if (response == "linear_response") feeding = Feeding::linear;
+    else Rcpp::stop("Unknown native feeding law.");
+    producers = indices(plan["producer"], species);
+    links.consumer = indices(plan["consumer"], species);
+    links.resource = indices(plan["resource"], species);
+    int edges = links.consumer.size();
+    if (links.resource.size() != links.consumer.size()) Rcpp::stop("Mismatched feeding indices.");
+    consumers = links.consumer;
+    std::sort(consumers.begin(), consumers.end());
+    consumers.erase(std::unique(consumers.begin(), consumers.end()), consumers.end());
+    links.preference = vector_field(plan, "preference", edges);
+    links.efficiency = vector_field(plan, "efficiency", edges);
+
+    Rcpp::List p = plan["parameters"];
+    growth = vector_field(p, "growth_rate", species);
+    mortality = vector_field(p, "mortality", species);
+    metabolism = vector_field(p, "metabolism", species);
+    if (nutrient_growth) {
+        concentration = nutrient_matrix(p, "nutrient_concentration", producers.size(), pools);
+        nutrient_half = nutrient_matrix(p, "nutrient_half_saturation", producers.size(), pools);
+        turnover = vector_field(p, "nutrient_turnover", pools);
+        supply = vector_field(p, "nutrient_supply", pools);
+    } else {
+        capacity = vector_field(p, "carrying_capacity", species);
+        crowding = sparse_matrix(crowd, species);
+    }
+    if (feeding == Feeding::linear) {
+        links.consumption = vector_field(plan, "weighted_consumption_rate", edges);
+    } else {
+        hill = Rcpp::as<double>(p["hill_exponent"]);
+        interference = vector_field(p, "intraspecific_interference", species);
+        if (feeding == Feeding::classic) {
+            mass = vector_field(p, "body_mass", species);
+            links.attack = vector_field(plan, "attack_rate", edges);
+            links.handling = vector_field(plan, "handling_time", edges);
+        } else {
+            maximum = vector_field(p, "maximum_consumption", species);
+            half_power = vector_field(p, "half_saturation_density", species).array().pow(hill);
+        }
+    }
+    if (exposure.containsElementNamed("facilitation")) facilitation = sparse_matrix(exposure["facilitation"], species);
+    if (exposure.containsElementNamed("competition")) competition = sparse_matrix(exposure["competition"], species);
+    if (exposure.containsElementNamed("refuge")) refuge = sparse_matrix(exposure["refuge"], species);
+    if (exposure.containsElementNamed("interference")) interference_layer = sparse_matrix(exposure["interference"], species);
+}
+
+} // namespace endr
+
+extern "C" SEXP endr_prepare(SEXP plan, SEXP crowding, SEXP exposure) {
+    BEGIN_RCPP
+    Rcpp::XPtr<endr::Plan> pointer(new endr::Plan(plan, crowding, exposure), true, endr::plan_tag());
+    return pointer;
+    END_RCPP
+}
+
+extern "C" SEXP endr_plan_layout(SEXP pointer) {
+    BEGIN_RCPP
+    const auto& plan = endr::checked_plan(pointer);
+    return Rcpp::List::create(Rcpp::_["producer"] = plan.producers,
+                              Rcpp::_["consumers"] = plan.consumers,
+                              Rcpp::_["pools"] = plan.pools,
+                              Rcpp::_["consumer"] = plan.links.consumer,
+                              Rcpp::_["resource"] = plan.links.resource,
+                              Rcpp::_["efficiency"] = plan.links.efficiency,
+                              Rcpp::_["concentration"] = plan.concentration,
+                              Rcpp::_["facilitation"] = Eigen::SparseMatrix<double>(plan.facilitation));
+    END_RCPP
+}

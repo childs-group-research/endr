@@ -1,0 +1,26 @@
+custom_layer_forms <- function(plan) {
+  forms <- intersect(names(plan$layers), names(default_layer_functions))
+  forms[!vapply(forms, function(name) {
+    identical(plan$layers[[name]]$functional_form, default_layer_functions[[name]])
+  }, logical(1))]
+}
+
+prepare_native_cache <- function(plan) {
+  if (!length(plan$labels) || length(custom_layer_forms(plan))) return(NULL)
+  ready <- tryCatch({ check_biomass_plan(plan); TRUE }, end_input_error = function(e) FALSE)
+  if (!ready) return(NULL)
+  cache <- new.env(parent = emptyenv())
+  cache$sparse <- make_native_plan(plan)
+  cache
+}
+
+make_native_plan <- function(plan) {
+  # Edge coefficients already follow the realised (consumer, resource) coordinates.
+  numeric_sparse <- function(x) methods::as(methods::as(x * 1, "generalMatrix"), "CsparseMatrix")
+  crowding <- plan$parameters$producers_competition
+  if (!is.null(crowding)) crowding <- numeric_sparse(crowding)
+  exposure <- lapply(plan$layers, function(layer) {
+    numeric_sparse(Matrix::t(layer$links) * layer$intensity)
+  })
+  .Call(C_endr_prepare, plan, crowding, exposure)
+}

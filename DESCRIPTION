@@ -18,7 +18,12 @@ RoxygenNote: 8.0.0
 Imports:
     deSolve,
     Matrix,
+    methods,
+    Rcpp,
     withr
+LinkingTo:
+    Rcpp,
+    RcppEigen
 Suggests:
     knitr,
     rmarkdown,

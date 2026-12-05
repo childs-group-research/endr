@@ -13,6 +13,8 @@
 #' 9. [When the food web is uncertain](../doc/uncertain-webs.html)
 #' 10. [Building and revising model recipes](../doc/model-recipes.html)
 #' 11. [Model and function reference](../doc/model-reference.html)
+#' @importFrom Rcpp evalCpp
+#' @useDynLib endr, .registration = TRUE, .fixes = "C_"
 #' @keywords internal
 "_PACKAGE"
 
