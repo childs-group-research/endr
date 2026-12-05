@@ -31,7 +31,8 @@ static Sparse sparse_matrix(SEXP object, int size) {
     return Sparse(source);
 }
 
-Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure, const std::string& kernel) {
+Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure,
+           const std::string& kernel, double dense_byte_limit) {
     species = Rf_length(plan["labels"]);
     pools = Rf_length(plan["nutrient_labels"]);
     nutrient_growth = Rcpp::as<std::string>(plan["growth"]) == "nutrient_intake";
@@ -86,8 +87,12 @@ Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure, const
     if (kernel == "grouped") {
         if (feeding != Feeding::bioenergetic) Rcpp::stop("Grouped feeding requires bioenergetic parameters.");
         grouped.reset(new GroupedDiet(species, links));
-    } else if (kernel == "sparse") {
+    } else if (kernel == "sparse" || kernel == "auto" || kernel == "dense") {
         prepare_sparse(links);
+        if (kernel == "dense" && !signed_matrix.rows())
+            Rcpp::stop("Dense storage requires fixed logistic-linear coefficients.");
+        if (kernel == "dense" || (kernel == "auto" && species >= 128 && density >= 0.20))
+            prepare_dense(kernel == "auto", dense_byte_limit);
     } else {
         Rcpp::stop("Unknown native kernel.");
     }
@@ -95,10 +100,10 @@ Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure, const
 
 } // namespace endr
 
-extern "C" SEXP endr_prepare(SEXP plan, SEXP crowding, SEXP exposure, SEXP kernel) {
+extern "C" SEXP endr_prepare(SEXP plan, SEXP crowding, SEXP exposure, SEXP kernel, SEXP byte_limit) {
     BEGIN_RCPP
-    Rcpp::XPtr<endr::Plan> pointer(new endr::Plan(plan, crowding, exposure, Rcpp::as<std::string>(kernel)),
-                                  true, endr::plan_tag());
+    Rcpp::XPtr<endr::Plan> pointer(new endr::Plan(plan, crowding, exposure, Rcpp::as<std::string>(kernel),
+                                                Rcpp::as<double>(byte_limit)), true, endr::plan_tag());
     return pointer;
     END_RCPP
 }
@@ -107,6 +112,16 @@ extern "C" SEXP endr_plan_alive(SEXP pointer) {
     return Rf_ScalarLogical(TYPEOF(pointer) == EXTPTRSXP &&
                             R_ExternalPtrTag(pointer) == endr::plan_tag() &&
                             R_ExternalPtrAddr(pointer) != nullptr);
+}
+
+extern "C" SEXP endr_plan_info(SEXP pointer) {
+    BEGIN_RCPP
+    const auto& p = endr::checked_plan(pointer);
+    const char* kernel = p.grouped ? "grouped" : p.dense_matrix.size() ? "dense" : "sparse";
+    return Rcpp::List::create(Rcpp::_["effective"] = kernel, Rcpp::_["density"] = p.density,
+                              Rcpp::_["reason"] = p.dense_fallback ? Rcpp::String("Dense allocation infeasible.")
+                                                                  : Rcpp::String(NA_STRING));
+    END_RCPP
 }
 
 extern "C" SEXP endr_plan_layout(SEXP pointer) {
@@ -122,6 +137,8 @@ extern "C" SEXP endr_plan_layout(SEXP pointer) {
                               Rcpp::_["denominator"] = Eigen::SparseMatrix<double>(plan.denominator_weights),
                               Rcpp::_["loss"] = Eigen::SparseMatrix<double>(plan.loss_weights),
                               Rcpp::_["signed_matrix"] = Eigen::SparseMatrix<double>(plan.signed_matrix),
+                              Rcpp::_["dense_matrix"] = plan.dense_matrix,
+                              Rcpp::_["intrinsic"] = plan.intrinsic,
                               Rcpp::_["concentration"] = plan.concentration,
                               Rcpp::_["facilitation"] = Eigen::SparseMatrix<double>(plan.facilitation));
     END_RCPP

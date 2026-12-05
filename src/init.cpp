@@ -4,7 +4,8 @@
 #include <R_ext/Visibility.h>
 
 extern "C" {
-SEXP endr_prepare(SEXP, SEXP, SEXP, SEXP);
+SEXP endr_prepare(SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP endr_plan_info(SEXP);
 SEXP endr_plan_layout(SEXP);
 SEXP endr_plan_alive(SEXP);
 SEXP endr_rates(SEXP, SEXP, SEXP);
@@ -32,7 +33,8 @@ static const R_CallMethodDef call_methods[] = {
     {"endr_bind_segment", (DL_FUNC) &endr_bind_segment, 1},
     {"endr_segment_values", (DL_FUNC) &endr_segment_values, 3},
     {"endr_segment_counts", (DL_FUNC) &endr_segment_counts, 1},
-    {"endr_prepare", (DL_FUNC) &endr_prepare, 4},
+    {"endr_prepare", (DL_FUNC) &endr_prepare, 5},
+    {"endr_plan_info", (DL_FUNC) &endr_plan_info, 1},
     {"endr_plan_layout", (DL_FUNC) &endr_plan_layout, 1},
     {"endr_plan_alive", (DL_FUNC) &endr_plan_alive, 1},
     {"endr_rates", (DL_FUNC) &endr_rates, 3},

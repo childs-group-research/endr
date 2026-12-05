@@ -37,13 +37,18 @@ struct Plan {
     std::unique_ptr<GroupedDiet> grouped;
     Sparse denominator_weights, gain_weights, loss_weights, signed_matrix;
     Vec intrinsic;
+    Mat dense_matrix;
+    double density = NA_REAL;
+    bool dense_fallback = false;
     Vec growth, metabolism, mortality, capacity, mass, interference;
     Vec maximum, half_power, turnover, supply;
     double hill = 0;
     Mat concentration, nutrient_half;
     Sparse crowding, facilitation, competition, refuge, interference_layer;
 
-    Plan(const Rcpp::List& plan, SEXP crowding, const Rcpp::List& exposure, const std::string& kernel);
+    Plan(const Rcpp::List& plan, SEXP crowding, const Rcpp::List& exposure,
+         const std::string& kernel, double dense_byte_limit);
+    void prepare_dense(bool automatic, double byte_limit);
     void prepare_sparse(const Links& links);
 };
 

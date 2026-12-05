@@ -38,11 +38,29 @@ void Plan::prepare_sparse(const Links& links) {
                 gain.emplace_back(p, edge.col(), -rate * edge.value());
         }
         signed_matrix = from_entries(species, gain);
+        density = signed_matrix.nonZeros() / (static_cast<double>(species) * species);
         crowding.resize(0, 0);
     } else {
         denominator_weights = from_entries(species, denominator);
         gain_weights = from_entries(species, gain);
         loss_weights = from_entries(species, loss);
+    }
+}
+
+void Plan::prepare_dense(bool automatic, double byte_limit) {
+    // Keep the signed sparse coefficients until dense allocation succeeds.
+    const std::size_t n = species;
+    const auto max_elements = std::numeric_limits<std::size_t>::max() / sizeof(double);
+    try {
+        if (n > static_cast<std::size_t>(std::numeric_limits<Eigen::Index>::max()) / n ||
+            n + 12 > max_elements / n || sizeof(double) * n * (n + 12) > byte_limit)
+            throw std::bad_alloc();
+        Mat dense(signed_matrix);
+        dense_matrix.swap(dense);
+        signed_matrix.resize(0, 0);
+    } catch (const std::bad_alloc&) {
+        if (!automatic) Rcpp::stop("Dense allocation infeasible for %d species.", species);
+        dense_fallback = true;
     }
 }
 
@@ -114,8 +132,9 @@ static void feeding_flux(const Plan& p, const Indices& live, Workspace& w) {
 void evaluate(const Plan& p, const Indices& live, Workspace& w,
               const double* state, double* derivative) {
     for (int i = 0; i < p.species; ++i) w.biomass[i] = live[i] ? state[i] : 0.0;
-    if (p.signed_matrix.rows()) {
-        w.gain.noalias() = p.signed_matrix * w.biomass;
+    if (p.intrinsic.size()) {
+        if (p.dense_matrix.size()) w.gain.noalias() = p.dense_matrix * w.biomass;
+        else w.gain.noalias() = p.signed_matrix * w.biomass;
         for (int i = 0; i < p.species; ++i)
             derivative[i] = live[i] ? w.biomass[i] * (p.intrinsic[i] + w.gain[i]) : 0.0;
         return;

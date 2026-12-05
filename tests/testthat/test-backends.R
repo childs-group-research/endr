@@ -45,6 +45,52 @@ test_that("grouped feeding uses the realised diet and efficiencies at every Hill
                c(dead = 0, live = -2, grazer = 0.5), tolerance = 1e-14)
 })
 
+test_that("both linear representations use the same signed coefficients and masked states", {
+  for (spec in list(cannibal_spec(), cannibal_spec(1), linear_density_spec(8L, 40L))) {
+    model <- build_model(spec)
+    plan <- model[["plan"]]
+    dense <- make_native_plan(plan, "dense")
+    sparse <- plan$cache$sparse
+    a <- .Call(C_endr_plan_layout, sparse)
+    b <- .Call(C_endr_plan_layout, dense)
+    expect_identical(b$intrinsic, a$intrinsic)
+    expect_identical(b$dense_matrix, as.matrix(a$signed_matrix))
+    expect_equal(dim(b$signed_matrix), c(0, 0))
+    expect_identical(.Call(C_endr_plan_info, sparse)$density, .Call(C_endr_plan_info, dense)$density)
+    initial <- setNames(seq_along(plan$labels) / 10, plan$labels)
+    live <- seq_along(initial) > 1L
+    actual <- native_rates(plan, -initial, live, dense)
+    expected <- reference_rates(model, -initial, live)
+    expect_true(all(abs(actual - expected) <= 1e-12 + 1e-9 * abs(expected)))
+    for (method in c("lsodar", "radau")) {
+      advance <- function(ptr) integrate_states(model, initial, c(0, 0.1, 0.25),
+          solver_control(method = method), extinction_control(unname(initial[1])), NULL, list(), ptr)
+      reference <- advance(NULL)
+      for (ptr in list(dense, sparse)) {
+        run <- advance(ptr)
+        expect_true(all(run$native_calls > 0))
+        expect_identical(run$log, reference$log)
+        expect_true(all(abs(run$states - reference$states) <= 1e-8 + 1e-6 * abs(reference$states)))
+      }
+    }
+  }
+})
+
+test_that("dense allocation failures retain sparse coefficients only for automatic selection", {
+  model <- build_model(linear_density_spec(128L, 3277L))
+  plan <- model[["plan"]]
+  ptr <- make_native_plan(plan, "auto", dense_byte_limit = 1)
+  info <- .Call(C_endr_plan_info, ptr)
+  expect_identical(info$effective, "sparse")
+  expect_equal(info$density, 3277 / 128^2, tolerance = 0)
+  expect_match(info$reason, "allocation")
+  expect_error(make_native_plan(plan, "dense", dense_byte_limit = 1), "Dense allocation")
+  expected <- reference_rates(model, rep(0.01, 128))
+  expect_equal(native_rates(plan, rep(0.01, 128), pointer = ptr), expected, tolerance = 1e-12)
+  run <- simulate_model(model, 0.01, c(0, 0.1), show_degenerated = FALSE)
+  expect_true(all(run$native_calls > 0))
+})
+
 test_that("the sparse derivative matches signed and masked R trial states", {
   check <- function(model, state, live) {
     reference <- reference_rates(model, state, live)
@@ -161,5 +207,8 @@ test_that("signed occupancy fixtures straddle both automatic linear cutoffs", {
     occupied <- Matrix::nnzero(-plan$parameters$producers_competition)
     expect_equal(occupied, cases$nnz[i])
     expect_identical(size >= 128 && occupied / size^2 >= 0.20, cases$dense[i])
+    choice <- .Call(C_endr_plan_info, make_native_plan(plan, "auto"))
+    expect_identical(choice$effective, if (cases$dense[i]) "dense" else "sparse")
+    expect_identical(choice$density, occupied / size^2)
   }
 })
