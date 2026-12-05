@@ -24,7 +24,8 @@ Keep the Julia fixtures, analytic crossings and independent R calculations as ex
 | Resolved, numerically runnable model | `auto` | Eligible explicit kernels |
 |---|---|---|
 | Bioenergetic feeding with logistic or nutrient growth | `grouped` at every size and density | `grouped`, `sparse` |
-| Fixed logistic–linear with no active layer | `dense` at original richness S ≥ 128 and signed matrix occupancy ≥ 0.20, otherwise `sparse` | `sparse`, `dense` at any size |
+| Fixed logistic–linear with no active layer and representable signed coefficients | `dense` at original richness S ≥ 128 and signed matrix occupancy ≥ 0.20, otherwise `sparse` | `sparse`, `dense` at any size |
+| Fixed logistic–linear with a signed coefficient outside the double range | R reference with a console message and a recorded reason | None. [Range decision](decisions.md#signed-linear-coefficients-outside-the-double-range) |
 | Linear with nutrient growth, or classic with either supported growth law and built-in effects | `sparse` | `sparse` |
 | Active resolved custom R layer form, or a future valid R-only law | R reference with a reason | None |
 

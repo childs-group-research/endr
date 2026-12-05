@@ -61,7 +61,8 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
   }
   if (!inherits(solver, "end_solver_control")) end_abort("Supply a solver_control() object.")
   inherit_backend <- missing(backend)
-  if (inherits(model, "end_spec")) {
+  from_spec <- inherits(model, "end_spec")
+  if (from_spec) {
     model <- build_model(model, backend = backend)
     inherit_backend <- TRUE
   }
@@ -84,6 +85,7 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
     end_abort("This growth law has no nutrient states. Supply nutrients = NULL.")
   }
   if (length(nutrient_labels)) nutrients <- align_initial_state(nutrients, nutrient_labels, "nutrients")
+  if (!from_spec && !is.null(choice$notice)) message(choice$notice)
   run <- integrate_states(model, c(biomass, nutrients), times, solver, extinction,
                           steady_state, events, native = choice$pointer)
   info <- choice$info

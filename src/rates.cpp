@@ -11,6 +11,15 @@ static Sparse from_entries(int size, const Entries& entries) {
     return result;
 }
 
+// Handle the rare case where r/K overflows or underflows before multiplying by C.
+static double scaled_crowding(double growth, double capacity, double competition) {
+    int r_exp, k_exp, c_exp;
+    double r = std::frexp(growth, &r_exp);
+    double k = std::frexp(capacity, &k_exp);
+    double c = std::frexp(competition, &c_exp);
+    return std::ldexp((r * c) / k, r_exp + c_exp - k_exp);
+}
+
 void Plan::prepare_sparse(const Links& links) {
     Entries denominator, gain, loss;
     const bool fixed_linear = feeding == Feeding::linear && !nutrient_growth;
@@ -34,10 +43,15 @@ void Plan::prepare_sparse(const Links& links) {
         for (int p : producers) {
             if (growth[p] == 0) continue;
             double rate = growth[p] / capacity[p];
-            for (Sparse::InnerIterator edge(crowding, p); edge; ++edge)
-                gain.emplace_back(p, edge.col(), -rate * edge.value());
+            for (Sparse::InnerIterator edge(crowding, p); edge; ++edge) {
+                double coefficient = std::isnormal(rate) ? rate * edge.value()
+                    : scaled_crowding(growth[p], capacity[p], edge.value());
+                gain.emplace_back(p, edge.col(), -coefficient);
+            }
         }
         signed_matrix = from_entries(species, gain);
+        Eigen::Map<const Vec> coefficients(signed_matrix.valuePtr(), signed_matrix.nonZeros());
+        if (!intrinsic.allFinite() || !coefficients.allFinite()) throw LinearCoefficientOverflow{};
         density = signed_matrix.nonZeros() / (static_cast<double>(species) * species);
         crowding.resize(0, 0);
     } else {

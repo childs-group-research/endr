@@ -102,9 +102,13 @@ Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure,
 
 extern "C" SEXP endr_prepare(SEXP plan, SEXP crowding, SEXP exposure, SEXP kernel, SEXP byte_limit) {
     BEGIN_RCPP
-    Rcpp::XPtr<endr::Plan> pointer(new endr::Plan(plan, crowding, exposure, Rcpp::as<std::string>(kernel),
-                                                Rcpp::as<double>(byte_limit)), true, endr::plan_tag());
-    return pointer;
+    try {
+        return Rcpp::XPtr<endr::Plan>(new endr::Plan(plan, crowding, exposure,
+            Rcpp::as<std::string>(kernel), Rcpp::as<double>(byte_limit)), true, endr::plan_tag());
+    } catch (const endr::LinearCoefficientOverflow&) {
+        // Only signed coefficient overflow makes a valid fixed linear model R-only.
+        return R_NilValue;
+    }
     END_RCPP
 }
 

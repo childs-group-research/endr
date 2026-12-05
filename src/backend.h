@@ -17,6 +17,8 @@ using Indices = std::vector<int>;
 
 enum class Feeding { bioenergetic, classic, linear };
 
+struct LinearCoefficientOverflow {};
+
 struct Links {
     Indices consumer, resource;
     Vec preference, efficiency, attack, handling, consumption;

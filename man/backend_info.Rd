@@ -22,6 +22,9 @@ For logistic growth with fixed linear feeding it uses dense storage when the
 original model has at least 128 species and at least 20 percent of the signed
 interaction matrix is occupied. Other built-in combinations use sparse
 storage. A custom active layer function runs through the R equations.
+When a signed logistic-linear coefficient exceeds the range of a double,
+automatic selection uses R and emits a console message with the reason.
+An explicit sparse or dense request then raises an input error.
 }
 \examples{
 spec <- default_model(food_web(list(grazer = "alga")))

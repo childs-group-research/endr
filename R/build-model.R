@@ -56,7 +56,10 @@ build_model <- function(spec, seed = NULL, backend = "auto") {
                  properties = resolved$properties, parameters = resolved$parameters,
                  nutrient_links = resolved$nutrient_links, layers = resolved$layers,
                  plan = resolved$plan), class = "end_model")
-  prepare_model_backend(model, check_backend_request(backend))
+  model <- prepare_model_backend(model, check_backend_request(backend))
+  notice <- model[["plan"]]$cache$notice
+  if (!is.null(notice)) message(notice)
+  model
 }
 
 is_random_web <- function(bp) {

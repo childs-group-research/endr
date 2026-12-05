@@ -244,6 +244,61 @@ test_that("both linear representations use the same signed coefficients and mask
   }
 })
 
+test_that("unrepresentable signed coefficients select R with one informative message", {
+  make_spec <- function(capacity, crowding = 1) {
+    model_spec(species("plant"), food_web(matrix(FALSE, 1, 1)),
+               logistic_growth(growth_rate = 2, carrying_capacity = capacity,
+                               producers_competition = matrix(crowding, 1, 1)),
+               linear_response(efficiency = 1), metabolism(0), mortality(0))
+  }
+  spec <- make_spec(1e-309)
+  reason <- "A signed logistic-linear coefficient exceeds the range of a double."
+  notice <- paste("Using the R backend.", reason)
+  messages <- utils::capture.output(model <- build_model(spec), type = "message")
+  expect_identical(messages, notice)
+  info <- backend_info(model)
+  expect_identical(info$requested, "auto")
+  expect_identical(info$effective, "r")
+  expect_identical(info$reason, reason)
+  expect_null(model[["plan"]]$cache$pointer)
+  initial <- c(plant = 1e-309)
+  expect_identical(reference_rates(model, initial), c(plant = 0))
+  for (method in c("lsodar", "radau")) {
+    solver <- solver_control(method = method)
+    for (input in list(spec, model, unserialize(serialize(model, NULL)))) {
+      messages <- utils::capture.output(
+        run <- simulate_model(input, initial, 0:1, extinction = NULL, solver = solver,
+                              show_degenerated = FALSE), type = "message")
+      expect_identical(messages, notice)
+      expect_identical(unname(biomass_matrix(run)[, 1]), rep(1e-309, 2))
+      expect_identical(backend_info(run), c(info, list(adapter = "r")))
+      expect_identical(run$native_calls, c(rhs = 0, root = 0))
+    }
+  }
+  messages <- utils::capture.output(
+    run <- simulate_model(model, initial, 0:1, extinction = NULL, backend = "auto",
+                          show_degenerated = FALSE), type = "message")
+  expect_identical(messages, notice)
+  for (backend in c("sparse", "dense")) {
+    err <- expect_error(build_model(spec, backend = backend), class = "end_input_error")
+    expect_match(conditionMessage(err), reason, fixed = TRUE)
+    expect_match(conditionMessage(err), backend, fixed = TRUE)
+    expect_match(conditionMessage(err), 'backend = "auto"', fixed = TRUE)
+    for (input in list(spec, model)) {
+      expect_error(simulate_model(input, initial, 0:1, extinction = NULL, backend = backend),
+                   "exceeds the range", class = "end_input_error")
+    }
+  }
+  # The intermediate 2/K overflows here, but multiplying by C gives exactly 2.
+  for (backend in c("sparse", "dense")) {
+    messages <- utils::capture.output(
+      finite <- build_model(make_spec(1e-309, 1e-309), backend = backend), type = "message")
+    expect_length(messages, 0L)
+    expect_identical(backend_info(finite)$effective, backend)
+    expect_identical(native_rates(finite[["plan"]], 1), c(plant = 0))
+  }
+})
+
 test_that("dense allocation failures retain sparse coefficients only for automatic selection", {
   model <- build_model(linear_density_spec(128L, 3277L))
   plan <- model[["plan"]]

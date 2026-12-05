@@ -51,6 +51,15 @@ select_backend <- function(plan, request) {
     return(list(info = usage, pointer = cached$pointer))
   }
   pointer <- make_native_plan(plan, kernel)
+  if (is.null(pointer)) {
+    reason <- "A signed logistic-linear coefficient exceeds the range of a double."
+    if (request != "auto") {
+      end_abort(sprintf("Backend '%s' is unavailable for %s with %s. %s Use backend = \"auto\".",
+                        request, plan$growth, plan$response, reason))
+    }
+    return(list(info = backend_record(request, "r", reason = reason), pointer = NULL,
+                notice = paste("Using the R backend.", reason)))
+  }
   native <- .Call(C_endr_plan_info, pointer)
   list(info = backend_record(request, native$effective, native$density, native$reason), pointer = pointer)
 }
@@ -65,6 +74,7 @@ prepare_model_backend <- function(model, request) {
     if (is.null(cache)) cache <- new.env(parent = emptyenv())
     cache$pointer <- choice$pointer
     cache$info <- choice$info
+    cache$notice <- choice$notice
     model[["plan"]][["cache"]] <- cache
   }
   model[["backend"]] <- if (ready) choice$info else
@@ -90,6 +100,9 @@ restore_native_model <- function(model) {
 #' original model has at least 128 species and at least 20 percent of the signed
 #' interaction matrix is occupied. Other built-in combinations use sparse
 #' storage. A custom active layer function runs through the R equations.
+#' When a signed logistic-linear coefficient exceeds the range of a double,
+#' automatic selection uses R and emits a console message with the reason.
+#' An explicit sparse or dense request then raises an input error.
 #'
 #' @param x A built model or a solution from [simulate_model()].
 #' @return A list with the requested and effective backend, signed matrix

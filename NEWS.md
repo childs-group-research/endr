@@ -1,6 +1,6 @@
 # endr 0.0.0.9000
 
-* `simulate_model()` now runs built-in equations through compiled deSolve callbacks. Use `backend` on `build_model()` or `simulate_model()` to select a kernel, and `backend_info()` to inspect the choice. Automatic selection retains R evaluation for custom layer functions.
+* `simulate_model()` now runs built-in equations through compiled deSolve callbacks. Use `backend` on `build_model()` or `simulate_model()` to select a kernel, and `backend_info()` to inspect the choice. Automatic selection retains R evaluation for custom layer functions. When a signed logistic-linear coefficient exceeds the range of a double, a console message explains the switch to R.
 
 * The installed field guide now includes ten worked ecological analyses and a reference to model combinations, notation, defaults, and functions. Start with `vignette("alga-grazer", package = "endr")`.
 
