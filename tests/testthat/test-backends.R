@@ -1,3 +1,50 @@
+test_that("the sparse derivative matches signed and masked R trial states", {
+  check <- function(model, state, live) {
+    reference <- reference_rates(model, state, live)
+    compiled <- native_rates(model[["plan"]], state, live)
+    expect_identical(names(compiled), names(reference))
+    expect_true(all(abs(compiled - reference) <= 1e-12 + 1e-9 * abs(reference)))
+  }
+  for (h in c(0, 1.35, 2)) {
+    model <- build_model(masked_diet_spec(h))
+    for (live in list(c(TRUE, TRUE, TRUE), c(FALSE, TRUE, TRUE), c(TRUE, TRUE, FALSE)))
+      check(model, c(0, -0.4, 0.7), live)
+  }
+  for (e in c(0, 0.6, 1)) {
+    model <- build_model(cannibal_spec(e))
+    check(model, c(-1, 0.5), c(TRUE, TRUE))
+    signed <- .Call(C_endr_plan_layout, model[["plan"]]$cache$sparse)$signed_matrix
+    expect_equal(signed[2, 2], (e - 1) * 0.5)
+    expect_equal(Matrix::nnzero(signed), sum(as.matrix(signed) != 0))
+  }
+  weights <- data.frame(consumer = c("a", "b"), resource = c("b", "a"), value = c(0.5, 1))
+  model <- build_model(model_spec(species(c("a", "b")), food_web(weights),
+                                  linear_response(consumption_rate = c(1, 2), efficiency = weights),
+                                  logistic_growth(growth_rate = 0), mortality(0), metabolism(0)))
+  check(model, c(2, -1), c(TRUE, TRUE))
+})
+
+test_that("the native loops keep producer rows when pools or species are empty", {
+  web <- species(c("fish", "plant", "reed")) + food_web(list(fish = c("plant", "reed")))
+  for (n in c(2L, 16L)) {
+    content <- matrix(seq_len(2L * n) / (2L * n), nrow = 2L)
+    law <- nutrient_intake(n, growth_rate = c(plant = 1, reed = 2), half_saturation = 0,
+                          concentration = content)
+    for (feeding in list(linear_response(efficiency = 0), classic_response(), bioenergetic_response())) {
+      model <- build_model(default_model(web, law, feeding))
+      for (first in c(0, 0.5)) {
+        state <- c(0.2, 0.4, 0.6, first, rep(1, n - 1L))
+        for (live in list(c(TRUE, FALSE, TRUE), rep(FALSE, 3))) {
+          expected <- reference_rates(model, state, live)
+          actual <- native_rates(model[["plan"]], state, live)
+          expect_identical(names(actual), names(expected))
+          expect_true(all(abs(actual - expected) <= 1e-12 + 1e-9 * abs(expected)))
+        }
+      }
+    }
+  }
+})
+
 test_that("reference derivatives preserve signed self-links and a masked diet", {
   fish <- build_model(cannibal_spec())
   grazer <- build_model(masked_diet_spec())
@@ -42,9 +89,9 @@ test_that("native plans own zero-based species maps and orient each compact matr
   expect_identical(layout$producer, c(1L, 3L))
   expect_identical(layout$consumers, c(0L, 2L))
   expect_identical(layout$pools, 2L)
-  expect_identical(layout$consumer, c(2L, 0L, 0L))
-  expect_identical(layout$resource, c(1L, 2L, 3L))
-  expect_equal(as.numeric(layout$efficiency), c(0.45, 0.85, 0.45), tolerance = 0)
+  edges <- cbind(c(3L, 1L, 1L), c(2L, 3L, 4L))
+  expect_equal(layout$denominator[edges], c(1, 0.5, 0.5), tolerance = 0)
+  expect_equal(layout$loss[edges[, 2:1]], c(1, 0.5, 0.5) / c(0.45, 0.85, 0.45))
   expect_identical(layout$concentration, content)
   expect_error(.Call(C_endr_plan_layout, new("externalptr")), "Invalid or expired")
   layered <- build_model(default_model(web, facilitation_layer(list(fish = "reed"), intensity = 2)))

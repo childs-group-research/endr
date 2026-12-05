@@ -27,7 +27,8 @@ struct Plan {
     Feeding feeding;
     bool nutrient_growth;
     Indices producers, consumers;
-    Links links;
+    Sparse denominator_weights, gain_weights, loss_weights, signed_matrix;
+    Vec intrinsic;
     Vec growth, metabolism, mortality, capacity, mass, interference;
     Vec maximum, half_power, turnover, supply;
     double hill = 0;
@@ -35,6 +36,7 @@ struct Plan {
     Sparse crowding, facilitation, competition, refuge, interference_layer;
 
     Plan(const Rcpp::List& plan, SEXP crowding, const Rcpp::List& exposure);
+    void prepare_sparse(const Links& links);
 };
 
 inline SEXP plan_tag() { return Rf_install("endr_native_plan_v1"); }

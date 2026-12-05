@@ -40,6 +40,7 @@ Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure) {
     else if (response == "classic_response") feeding = Feeding::classic;
     else if (response == "linear_response") feeding = Feeding::linear;
     else Rcpp::stop("Unknown native feeding law.");
+    Links links;
     producers = indices(plan["producer"], species);
     links.consumer = indices(plan["consumer"], species);
     links.resource = indices(plan["resource"], species);
@@ -82,6 +83,7 @@ Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure) {
     if (exposure.containsElementNamed("competition")) competition = sparse_matrix(exposure["competition"], species);
     if (exposure.containsElementNamed("refuge")) refuge = sparse_matrix(exposure["refuge"], species);
     if (exposure.containsElementNamed("interference")) interference_layer = sparse_matrix(exposure["interference"], species);
+    prepare_sparse(links);
 }
 
 } // namespace endr
@@ -99,9 +101,9 @@ extern "C" SEXP endr_plan_layout(SEXP pointer) {
     return Rcpp::List::create(Rcpp::_["producer"] = plan.producers,
                               Rcpp::_["consumers"] = plan.consumers,
                               Rcpp::_["pools"] = plan.pools,
-                              Rcpp::_["consumer"] = plan.links.consumer,
-                              Rcpp::_["resource"] = plan.links.resource,
-                              Rcpp::_["efficiency"] = plan.links.efficiency,
+                              Rcpp::_["denominator"] = Eigen::SparseMatrix<double>(plan.denominator_weights),
+                              Rcpp::_["loss"] = Eigen::SparseMatrix<double>(plan.loss_weights),
+                              Rcpp::_["signed_matrix"] = Eigen::SparseMatrix<double>(plan.signed_matrix),
                               Rcpp::_["concentration"] = plan.concentration,
                               Rcpp::_["facilitation"] = Eigen::SparseMatrix<double>(plan.facilitation));
     END_RCPP

@@ -24,3 +24,8 @@ make_native_plan <- function(plan) {
   })
   .Call(C_endr_prepare, plan, crowding, exposure)
 }
+
+native_rates <- function(plan, state, live = rep(TRUE, length(plan$labels)), pointer = plan$cache$sparse) {
+  values <- .Call(C_endr_rates, pointer, as.double(state), live)
+  stats::setNames(values, c(plan$labels, plan$nutrient_labels))
+}

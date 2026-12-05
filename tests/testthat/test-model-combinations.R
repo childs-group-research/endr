@@ -75,6 +75,9 @@ expect_combination_run <- function(case) {
   expect_identical(names(rates), names(state), info = label)
   # Per-coordinate tolerances are those of the pinned fixture (README.md).
   expect_true(all(abs(rates - slope) <= 1e-12 + 1e-9 * abs(slope)), info = label)
+  compiled <- native_rates(model[["plan"]], state)
+  expect_identical(names(compiled), names(state), info = label)
+  expect_true(all(abs(compiled - slope) <= 1e-12 + 1e-9 * abs(slope)), info = label)
   for (method in c("lsodar", "radau")) {
     solver <- solver_control(method = method, rtol = 1e-9, atol = 1e-11)
     run <- simulate_model(model, combination_initial, c(0, 0.25), nutrients = nutrients,
