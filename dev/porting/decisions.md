@@ -132,3 +132,28 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 ## Decisions still open
 
 The [porting map](porting-map.tsv) tracks any new questions under `needs-decision`. Record each accepted decision here with its effect on results and its regression test.
+
+### Signed linear coefficients outside the double range
+
+`backend-linear-coefficient-range` is open. In a one-producer logistic–linear model with unit self-crowding, growth rate 2 and carrying capacity `1e-309`, the biomass at carrying capacity is an equilibrium. R evaluates `r * b * (1 - b / K)` and returns zero. The signed matrix requires a diagonal of `-2 / 1e-309`, beyond the range of a double. Both native representations currently return `-Inf` at this state.
+
+```r
+library(endr)
+spec <- model_spec(species("plant"), food_web(matrix(FALSE, 1, 1)),
+                   logistic_growth(growth_rate = 2, carrying_capacity = 1e-309),
+                   linear_response(efficiency = 1), metabolism(0), mortality(0))
+model <- build_model(spec)
+initial <- c(plant = 1e-309)
+for (method in c("lsodar", "radau")) {
+  solver <- solver_control(method = method, options = list(maxsteps = 40))
+  reference <- endr:::integrate_states(model, initial, c(0, 1), solver, NULL, NULL,
+                                       list(), native = NULL)
+  print(reference$states)
+  for (backend in c("auto", "sparse", "dense")) {
+    print(try(simulate_model(model, initial, c(0, 1), solver = solver,
+                             extinction = NULL, backend = backend)))
+  }
+}
+```
+
+On R 4.5.3 and deSolve 1.42 both reference trajectories retain the initial biomass. All six public native runs raise `end_solver_error` with `last_time = 0`. The two choices affect explicit backend requests. Automatic selection could use R with a recorded reason and reject a forced kernel at preparation. Alternatively both kernels could retain the original growth coefficients for exceptional rows and evaluate those rows in R's arithmetic order in native code. The latter keeps both explicit kernels eligible and needs a rule for retaining those rows in the reported signed occupancy.

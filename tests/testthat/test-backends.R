@@ -1,3 +1,79 @@
+test_that("generated and boundary trajectories match R across entry paths and backends", {
+  web <- food_web("cascade", n_species = 12, connectance = 0.18, tol_connectance = 1,
+                  reject_if_disconnected = FALSE)
+  layers <- list(competition = list(connectance = 0.5), facilitation = list(connectance = 0.5),
+                 interference = list(connectance = 0.5), refuge = list(connectance = 0.5))
+  specs <- list(bio = default_model(web, bioenergetic_response(hill_exponent = 1.35)),
+                linear = default_model(web, linear_response(efficiency = 0.75)),
+                layered = default_model(web, do.call(nontrophic_layers, layers)),
+                nutrient2 = default_model(web, nutrient_intake(2)),
+                nutrient16 = default_model(web, nutrient_intake(16), classic_response()),
+                fallback = default_model(web, facilitation_layer(connectance = 0.5, functional_form = `+`)),
+                decay = default_model(species("time"), food_web(matrix(FALSE, 1, 1)),
+                                      growth_rate(0), metabolism(0), mortality(1)))
+  forced <- list(bio = c("grouped", "sparse"), linear = c("sparse", "dense"), layered = "sparse",
+                 nutrient2 = c("grouped", "sparse"), nutrient16 = "sparse",
+                 fallback = character(), decay = c("grouped", "sparse"))
+  for (name in names(specs)) {
+    model <- build_model(specs[[name]], seed = 7)
+    fixed <- model_recipe(model)
+    plan <- model[["plan"]]
+    labels <- plan$labels
+    biomass <- setNames(seq_along(labels) / (2 * length(labels)), labels)
+    pools <- plan$nutrient_labels
+    nutrients <- if (length(pools)) setNames(c(0, rep(1, length(pools) - 1L)), pools)
+    initial <- c(biomass, nutrients)
+    times <- c(0, 0.125, 0.25, 0.5, 1)
+    events <- if (name == "decay") list() else list(state_event(0.1875, function(t, state, model) {
+      state$species[2L] <- 0
+      state
+    }))
+    control <- extinction_control(if (name == "decay") 0.25 else 1e-12)
+    requests <- c("auto", forced[[name]])
+    if (length(forced[[name]])) {
+      for (request in requests) {
+        choice <- select_backend(plan, request)
+        for (live in list(rep(TRUE, length(labels)), seq_along(labels) %% 3L != 1L)) {
+          slope <- reference_rates(model, initial, live)
+          compiled <- native_rates(plan, initial, live, choice$pointer)
+          expect_identical(names(compiled), names(slope))
+          expect_true(all(abs(compiled - slope) <= 1e-12 + 1e-9 * abs(slope)))
+        }
+      }
+    }
+    for (method in c("lsodar", "radau")) {
+      solver <- solver_control(method = method)
+      reference <- integrate_states(model, initial, times, solver, control, NULL, events, native = NULL)
+      for (request in requests) {
+        for (input in list(model, fixed)) {
+          run <- simulate_model(input, biomass, times, solver = solver, nutrients = nutrients,
+            extinction = control, events = events, backend = request, show_degenerated = FALSE)
+          info <- paste(name, method, request, class(input))
+          choice <- backend_info(run)
+          expected <- if (name == "fallback") "r" else if (request == "auto") forced[[name]][1L] else request
+          expect_identical(choice$effective, expected, info = info)
+          expect_identical(all(run$native_calls > 0), name != "fallback", info = info)
+          expect_identical(run$time, reference$time, info = info)
+          expect_identical(run$status, reference$status, info = info)
+          expect_identical(state_index(run)$name, names(initial), info = info)
+          observed <- cbind(biomass_matrix(run), nutrient_matrix(run))
+          expect_identical(dimnames(observed), dimnames(reference$states), info = info)
+          expect_true(all(abs(observed - reference$states) <= 1e-8 + 1e-6 * abs(reference$states)), info = info)
+          log <- extinctions(run)
+          keys <- c("species", "index", "cause")
+          expect_identical(log[keys], reference$log[keys], info = info)
+          expect_true(all(abs(log$time - reference$log$time) <= 1e-7), info = info)
+          for (at in c(0, 1)) {
+            removed <- reference$log$index[reference$log$time <= at]
+            expect_identical(get_topology(run, date = at), get_topology(model, without_species = removed),
+                             info = info)
+          }
+        }
+      }
+    }
+  }
+})
+
 test_that("public selection follows realised laws and preserves readiness errors", {
   cases <- backend_law_cases()
   for (i in seq_len(nrow(cases))) {
