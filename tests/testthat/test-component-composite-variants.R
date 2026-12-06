@@ -43,7 +43,8 @@ test_that("each ecological law resolves embedded, delegated and shorthand childr
 
 test_that("law families list their alternatives and reject competing explicit parents", {
   web <- food_web(list(grazer = "alga"))
-  expect_setequal(component_catalog("producer_growth")$id, c("logistic_growth", "nutrient_intake"))
+  expect_setequal(component_catalog("producer_growth")$id,
+                  c("logistic_growth", "nutrient_intake", "mycorrhizal_intake"))
   expect_setequal(component_catalog("functional_response")$id,
                   c("bioenergetic_response", "classic_response", "linear_response"))
   pairs <- list(list(logistic_growth(), nutrient_intake()),

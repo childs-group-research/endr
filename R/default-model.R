@@ -56,6 +56,9 @@ ordinary_feeding_children <- c("efficiency", "maximum_consumption", "hill_expone
 nutrient_vector_ids <- c("nutrient_turnover", "nutrient_supply")
 nutrient_matrix_ids <- c("nutrient_concentration", "nutrient_half_saturation")
 nutrient_data_ids <- c(nutrient_vector_ids, nutrient_matrix_ids)
+myco_rate_ids <- c("host_supply", "fungal_growth", "fungal_loss", "fungal_yield")
+myco_ids <- c("fungal_hosts", "nutrient_stocks", "root_access", "fungal_access",
+              "required_nutrients", myco_rate_ids, "host_selectivity")
 
 layer_names <- c("competition", "facilitation", "interference", "refuge")
 layer_ids <- paste0(layer_names, "_layer")
@@ -68,6 +71,7 @@ layer_children <- stats::setNames(lapply(layer_names, function(layer) {
 layer_child_ids <- unname(unlist(layer_children))
 
 law_families <- c(logistic_growth = "producer_growth", nutrient_intake = "producer_growth",
+                  mycorrhizal_intake = "producer_growth",
                   bioenergetic_response = "functional_response",
                   classic_response = "functional_response", linear_response = "functional_response")
 

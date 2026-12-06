@@ -33,7 +33,7 @@ get_model <- function(x) {
 #' @export
 as.data.frame.end_solution <- function(x, row.names = NULL, optional = FALSE, ...) {
   index <- state_index(x)
-  values <- cbind(biomass_matrix(x), nutrient_matrix(x))
+  values <- cbind(biomass_matrix(x), nutrient_matrix(x), fungal_matrix(x))
   data.frame(time = rep(x$time, each = nrow(index)),
              compartment = rep(index$compartment, times = length(x$time)),
              name = rep(index$name, times = length(x$time)),

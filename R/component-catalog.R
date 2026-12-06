@@ -48,6 +48,15 @@ component_catalog <- function(id = NULL) {
   add("hill_exponent", "scalar")
   add("temperature", "scalar")
   add("nutrient_nodes", c("count", "names"))
+  add("fungal_hosts", c("map", "table"), "food_web")
+  add("nutrient_stocks", c("map", "table"), can_imply = "nutrient_nodes")
+  add("root_access", c("profile", "profiles", "table", "matrix"), c("food_web", "nutrient_stocks"))
+  add("fungal_access", c("profile", "profiles", "table", "matrix"), c("fungal_hosts", "nutrient_stocks"))
+  add("required_nutrients", c("scalar", "matrix"), c("food_web", "nutrient_stocks"))
+  add("host_selectivity", "benefit", "food_web")
+  for (rate in myco_rate_ids) {
+    add(rate, c("scalar", "map", "vector"), if (rate == "host_supply") "food_web" else "fungal_hosts")
+  }
   add("nutrient_nodes", "per_producer", "food_web")
   for (id_n in nutrient_vector_ids) {
     add(id_n, "scalar", "nutrient_nodes")

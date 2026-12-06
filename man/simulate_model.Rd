@@ -10,6 +10,7 @@ simulate_model(
   times,
   ...,
   nutrients = NULL,
+  fungi = NULL,
   solver = solver_control(),
   extinction = extinction_control(),
   steady_state = NULL,
@@ -32,6 +33,9 @@ to repeat, one value per species in model order, or a fully named vector.}
 an unnamed scalar to repeat, one value per nutrient in model order, or a
 fully named vector. All values must be finite and nonnegative. Models
 with logistic growth use \code{NULL} even if nutrient nodes were declared.}
+
+\item{fungi}{Initial fungal biomasses for \code{\link[=mycorrhizal_intake]{mycorrhizal_intake()}}. Supply an
+unnamed scalar or a complete positional or named vector when fungi are present.}
 
 \item{solver}{Controls from \code{\link[=solver_control]{solver_control()}}.}
 

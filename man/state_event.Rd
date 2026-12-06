@@ -13,7 +13,8 @@ no updates.}
 
 \item{update}{A function called as \code{update(time, state, model)}. Its
 \code{state} argument is a list containing named numeric vectors \code{species}
-and \code{nutrients} in model order. Return the same two fields, with one
+and \code{nutrients} in model order, plus \code{fungi} in communities with fungal
+states. Return the same fields, with one
 finite nonnegative value for every label. Use \code{numeric(0)} for an empty
 compartment. A species that is already extinct must stay at zero.}
 }

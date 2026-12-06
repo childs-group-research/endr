@@ -1,0 +1,21 @@
+case	layout	R_error	native_error
+two P stocks	routes	2.14466778742786e-07	2.14466778742786e-07
+two P stocks	sparse	2.14466778742786e-07	2.14466778742786e-07
+two P stocks	dense	2.14466778742786e-07	2.14466778742786e-07
+two P stocks	profiles	2.14466778742786e-07	2.14466778742786e-07
+exact qualifying tie	routes	0	2.21159965064772e-07
+exact qualifying tie	sparse	0	2.21159965064772e-07
+exact qualifying tie	dense	0	2.21159965064772e-07
+exact qualifying tie	profiles	0	2.21159965064772e-07
+threshold equality	routes	0	0
+threshold equality	sparse	0	0
+threshold equality	dense	0	0
+threshold equality	profiles	0	0
+graded discount	routes	0	2.21159965064772e-07
+graded discount	sparse	0	2.21159965064772e-07
+graded discount	dense	0	2.21159965064772e-07
+graded discount	profiles	0	2.21159965064772e-07
+small residual decides funding	routes	0	0
+small residual decides funding	sparse	0	0
+small residual decides funding	dense	0	0
+small residual decides funding	profiles	0	0

@@ -1,12 +1,12 @@
 #' Inspect the order of the integrated states
 #'
-#' Species precede nutrients. A nutrient-intake model integrates nutrient
+#' Species precede environmental stocks and fungi. A nutrient-intake model integrates nutrient
 #' abundances. A logistic model integrates species alone, even when its
 #' structural network contains nutrient nodes.
 #'
 #' @param x A solution from [simulate_model()].
 #' @return A data frame with the one-based `state_index`, the `compartment`
-#'   (`"species"` or `"nutrients"`), the one-based `index` within the
+#'   (`"species"`, `"nutrients"` or `"fungi"`), the one-based `index` within the
 #'   compartment and the state `name`. Within each compartment, the order
 #'   matches the columns of [biomass_matrix()] or [nutrient_matrix()].
 #' @examples
@@ -18,17 +18,18 @@
 state_index <- function(x) {
   species <- colnames(biomass_matrix(x))
   nutrients <- colnames(nutrient_matrix(x))
-  labels <- c(species, nutrients)
+  fungi <- colnames(fungal_matrix(x))
+  labels <- c(species, nutrients, fungi)
   data.frame(state_index = seq_along(labels),
-             compartment = rep(c("species", "nutrients"), c(length(species), length(nutrients))),
-             index = c(seq_along(species), seq_along(nutrients)),
+             compartment = rep(c("species", "nutrients", "fungi"), c(length(species), length(nutrients), length(fungi))),
+             index = c(seq_along(species), seq_along(nutrients), seq_along(fungi)),
              name = labels, stringsAsFactors = FALSE)
 }
 
 #' Extract species biomasses or nutrient abundances
 #'
 #' @param x A solution from [simulate_model()].
-#' @param species,nutrients A vector of unique labels or positive whole-number
+#' @param species,nutrients,fungi A vector of unique labels or positive whole-number
 #'   indices in the desired order, within the corresponding compartment.
 #'   `NULL` selects all states in that compartment.
 #' @return A double matrix with one row per saved time and one labelled column
@@ -53,10 +54,20 @@ nutrient_matrix <- function(x, nutrients = NULL) {
   solution_matrix(x, "nutrients", nutrients)
 }
 
+#' @rdname biomass_matrix
+#' @export
+fungal_matrix <- function(x, fungi = NULL) solution_matrix(x, "fungi", fungi)
+
+state_columns <- function(plan) {
+  n <- length(plan$labels)
+  k <- length(plan$nutrient_labels)
+  list(species = seq_len(n), nutrients = n + seq_len(k), fungi = n + k + seq_along(plan$fungal_labels))
+}
+
 solution_matrix <- function(x, field, select) {
   if (!inherits(x, "end_solution")) end_abort("Supply a solution from simulate_model().")
   values <- x[[field]]
-  if (is.null(values) && field == "nutrients") {
+  if (is.null(values) && field %in% c("nutrients", "fungi")) {
     # Saved species-only solutions predate the nutrient matrix field.
     values <- x[["biomass"]][, integer(), drop = FALSE]
   }

@@ -4,7 +4,10 @@ recipe_key <- function(bp, labels, nutrient_axes = NULL) {
   if (bp$variant == "composite") {
     value <- lapply(value, function(child) if (!is.null(child)) recipe_key(child, labels, nutrient_axes))
     if (bp$id == "nutrient_intake") value$fallback_nodes <- bp$fallback_nodes
-  } else if (bp$id %in% nutrient_matrix_ids && bp$variant == "matrix") {
+  } else if (bp$id %in% c("root_access", "fungal_access")) {
+    actor <- if (bp$id == "root_access") nutrient_axes[[1L]] else nutrient_axes$fungal
+    value <- realise_access(bp, actor, nutrient_axes$stock, bp$id)
+  } else if (bp$id %in% c(nutrient_matrix_ids, "required_nutrients") && bp$variant == "matrix") {
     # Producer rows and nutrient columns belong to different index spaces.
     if (is.null(dimnames(value))) dimnames(value) <- list(NULL, NULL)
     for (axis in 1:2) {

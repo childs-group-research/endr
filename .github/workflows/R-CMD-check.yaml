@@ -48,3 +48,22 @@ jobs:
         with:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
+
+      - name: Measure the installed mycorrhizal model
+        if: github.head_ref == 'mycorrhizal' && matrix.config.r == 'release'
+        shell: bash
+        run: |
+          Rscript --vanilla -e '
+            checked <- normalizePath("check/endr.Rcheck", mustWork = TRUE)
+            .libPaths(c(checked, .libPaths()))
+            stopifnot(identical(normalizePath(find.package("endr")), normalizePath(file.path(checked, "endr"))))
+            source("dev/benchmarks/mycorrhizal/package.R")
+          ' platform-evidence hosted
+
+      - name: Save mycorrhizal release measurements
+        if: success() && github.head_ref == 'mycorrhizal' && matrix.config.r == 'release'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: mycorrhizal-${{ matrix.config.os }}-${{ matrix.config.r }}
+          path: platform-evidence/
+          if-no-files-found: error

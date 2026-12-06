@@ -110,6 +110,12 @@ property_providers <- local({
               "consumption_rate", setdiff(c(ordinary_growth_children, ordinary_feeding_children),
                       c("producers_competition", "consumers_preferences")))
   c(stats::setNames(direct, direct), layers, species = "species", trophic = "food_web",
+    mycorrhiza = "mycorrhizal_intake", mycorrhiza.hosts = "fungal_hosts",
+    mycorrhiza.root_access = "root_access", mycorrhiza.fungal_access = "fungal_access",
+    children("mycorrhiza", c("stocks", "classes"), "nutrient_stocks"),
+    mycorrhiza.required = "required_nutrients",
+    mycorrhiza.selectivity = "host_selectivity",
+    stats::setNames(myco_rate_ids, paste0("mycorrhiza.", myco_rate_ids)),
     children("species", c("names", "number", "index"), "species"),
     nutrients = "nutrient_nodes", children("nutrients", c("names", "number", "index"), "nutrient_nodes"),
     stats::setNames(nutrient_data_ids, sub("^nutrient_", "nutrients.", nutrient_data_ids)),

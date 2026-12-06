@@ -3,16 +3,19 @@
 \name{biomass_matrix}
 \alias{biomass_matrix}
 \alias{nutrient_matrix}
+\alias{fungal_matrix}
 \title{Extract species biomasses or nutrient abundances}
 \usage{
 biomass_matrix(x, species = NULL)
 
 nutrient_matrix(x, nutrients = NULL)
+
+fungal_matrix(x, fungi = NULL)
 }
 \arguments{
 \item{x}{A solution from \code{\link[=simulate_model]{simulate_model()}}.}
 
-\item{species, nutrients}{A vector of unique labels or positive whole-number
+\item{species, nutrients, fungi}{A vector of unique labels or positive whole-number
 indices in the desired order, within the corresponding compartment.
 \code{NULL} selects all states in that compartment.}
 }

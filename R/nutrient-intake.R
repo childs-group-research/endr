@@ -93,8 +93,14 @@ infer_nutrient_nodes <- function(records) {
 }
 
 resolve_nutrient_nodes <- function(records, properties, without = character()) {
+  stocks <- records$recipes$nutrient_stocks$value
   if (is.null(records$recipes[["nutrient_nodes"]]) && !is_excluded_component("nutrient_nodes", without)) {
-    records <- infer_nutrient_nodes(records)
+    if (!is.null(stocks)) {
+      records <- add_implied_structure(records, nutrient_nodes(names(stocks)),
+                                       paste0(records$paths$nutrient_stocks, ".nutrient_nodes"))
+    } else if (is.null(records$recipes$mycorrhizal_intake)) {
+      records <- infer_nutrient_nodes(records)
+    }
     intake <- records$recipes[["nutrient_intake"]]
     if (is.null(records$recipes[["nutrient_nodes"]]) && isTRUE(intake$fallback_nodes)) {
       records$recipes$nutrient_nodes <- nutrient_nodes()
@@ -124,6 +130,13 @@ resolve_nutrient_nodes <- function(records, properties, without = character()) {
       labels <- if (count) paste0("n", seq_len(count)) else character()
     }
     collisions <- intersect(species, labels)
+    if (!is.null(stocks)) {
+      agrees <- if (index$variant == "names") setequal(labels, names(stocks)) else length(labels) == length(stocks)
+      if (!agrees) end_abort("Nutrient nodes disagree with environmental stocks.", "end_component_conflict",
+                             id = c("nutrient_nodes", "nutrient_stocks"),
+                             path = c(path, records$paths$nutrient_stocks[1L]))
+      labels <- names(stocks)
+    }
     if (length(collisions)) {
       end_abort(sprintf("Nutrient names overlap with species names: %s.", paste(collisions, collapse = ", ")),
                 id = index$id, path = path)
@@ -131,7 +144,7 @@ resolve_nutrient_nodes <- function(records, properties, without = character()) {
     properties$nutrients <- structure(list(names = labels, number = length(labels),
                                            index = stats::setNames(seq_along(labels), labels)),
                                       class = "end_property_group")
-    if (!is.null(adjacency)) {
+    if (!is.null(adjacency) && (is.null(stocks) || !is.null(records$recipes$nutrient_intake))) {
       i <- rep(producers, times = length(labels))
       j <- rep(seq_along(labels), each = length(producers))
       links <- Matrix::sparseMatrix(i = i, j = j, x = rep(TRUE, length(i)),

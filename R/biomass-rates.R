@@ -13,7 +13,7 @@ make_biomass_plan <- function(adjacency, parameters, response, growth = "logisti
   }
 
   plan <- list(labels = rownames(adjacency), growth = growth, response = response,
-               nutrient_labels = if (growth == "nutrient_intake") nutrient_labels else character(),
+               nutrient_labels = if (growth != "logistic_growth") nutrient_labels else character(),
                parameters = parameters,
                producer = which(Matrix::rowSums(adjacency) == 0),
                consumer = consumer, resource = resource,
@@ -32,7 +32,7 @@ make_biomass_plan <- function(adjacency, parameters, response, growth = "logisti
 
 check_biomass_plan <- function(plan) {
   p <- plan$parameters
-  if (plan$growth == "nutrient_intake") {
+  if (plan$growth != "logistic_growth") {
     if (!length(plan$nutrient_labels)) {
       end_abort("Nutrient intake requires at least one nutrient for simulation.", id = "nutrient_nodes")
     }
@@ -69,9 +69,16 @@ biomass_fluxes <- function(state, plan, live = rep(TRUE, length(plan$labels))) {
   biomass[!live] <- 0
   production <- stats::setNames(numeric(length(biomass)), plan$labels)
   producers <- plan$producer[live[plan$producer]]
-  if (plan$growth == "nutrient_intake") {
+  if (plan$growth != "logistic_growth") {
     labels <- plan$nutrient_labels
     nutrient <- stats::setNames(as.numeric(state[length(biomass) + seq_along(labels)]), labels)
+  }
+  if (plan$growth == "mycorrhizal_intake") {
+    fungi <- state[length(biomass) + length(nutrient) + seq_along(plan$fungal_labels)]
+    fungi <- stats::setNames(as.numeric(fungi), plan$fungal_labels)
+    exchange <- mycorrhizal_fluxes(plan, biomass[plan$producer], nutrient, fungi)
+    production[plan$producer] <- exchange$gross
+  } else if (plan$growth == "nutrient_intake") {
     limitation <- rep(Inf, length(producers))
     for (j in seq_along(nutrient)) {
       # When the pool is empty its saturation is zero, including at K = 0.
@@ -147,14 +154,21 @@ biomass_fluxes <- function(state, plan, live = rep(TRUE, length(plan$labels))) {
   derivative <- net_production - loss - mortality
   flux <- list(production = production, gain = gain, loss = loss, metabolism = metabolism,
                mortality = mortality, derivative = derivative)
-  if (plan$growth == "nutrient_intake") {
+  if (plan$growth != "logistic_growth") {
     # Content is per unit of produced biomass. Production already includes
     # the biomass of each producer, including when it later feeds a consumer.
-    uptake <- as.numeric(crossprod(p$nutrient_concentration, production[plan$producer]))
+    if (plan$growth == "mycorrhizal_intake") {
+      flux$exchange <- exchange
+      derivative[plan$producer] <- derivative[plan$producer] - exchange$cost
+      uptake <- exchange$nutrient_uptake
+    } else {
+      uptake <- as.numeric(crossprod(p$nutrient_concentration, production[plan$producer]))
+    }
     flux$nutrient_uptake <- stats::setNames(uptake, labels)
     flux$nutrient_supply_flux <- p$nutrient_turnover * (p$nutrient_supply - nutrient)
     flux$nutrient_derivative <- flux$nutrient_supply_flux - flux$nutrient_uptake
     flux$derivative <- c(derivative, flux$nutrient_derivative)
+    if (plan$growth == "mycorrhizal_intake") flux$derivative <- c(flux$derivative, exchange$fungal_derivative)
   }
   flux
 }

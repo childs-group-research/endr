@@ -22,7 +22,7 @@ static double scaled_crowding(double growth, double capacity, double competition
 
 void Plan::prepare_sparse(const Links& links) {
     Entries denominator, gain, loss;
-    const bool fixed_linear = feeding == Feeding::linear && !nutrient_growth;
+    const bool fixed_linear = feeding == Feeding::linear && growth_law == Growth::logistic;
     for (int edge = 0; edge < links.preference.size(); ++edge) {
         int i = links.consumer[edge], j = links.resource[edge];
         double w = links.preference[edge], e = links.efficiency[edge];
@@ -82,7 +82,7 @@ void Plan::prepare_dense(bool automatic, double byte_limit) {
 
 static void growth_flux(const Plan& p, const Indices& live, Workspace& w, const double* nutrient) {
     w.production.setZero();
-    if (p.nutrient_growth) {
+    if (p.growth_law == Growth::nutrient) {
         for (int row = 0; row < static_cast<int>(p.producers.size()); ++row) {
             int i = p.producers[row];
             if (!live[i]) continue;
@@ -148,7 +148,7 @@ static void feeding_flux(const Plan& p, const Indices& live, Workspace& w) {
 void evaluate(const Plan& p, const Indices& live, Workspace& w,
               const double* state, double* derivative) {
     for (int i = 0; i < p.species; ++i) w.biomass[i] = live[i] ? state[i] : 0.0;
-    if (p.intrinsic.size()) {
+    if (p.growth_law == Growth::logistic && p.intrinsic.size()) {
         if (p.dense_matrix.size()) w.gain.noalias() = p.dense_matrix * w.biomass;
         else w.gain.noalias() = p.signed_matrix * w.biomass;
         for (int i = 0; i < p.species; ++i)
@@ -156,6 +156,15 @@ void evaluate(const Plan& p, const Indices& live, Workspace& w,
         return;
     }
     const double* nutrient = state + p.species;
+    if (p.growth_law == Growth::mycorrhizal) {
+        if (!p.consumers.empty()) feeding_flux(p, live, w);
+        for (int i = 0; i < p.species; ++i) {
+            double feeding = p.consumers.empty() ? 0 : w.gain[i] - w.loss[i];
+            derivative[i] = live[i] ? feeding - (p.metabolism[i] + p.mortality[i]) * w.biomass[i] : 0;
+        }
+        w.myco->evaluate(p, w.biomass, nutrient, derivative);
+        return;
+    }
     growth_flux(p, live, w, nutrient);
     feeding_flux(p, live, w);
     w.gain += w.production - p.metabolism.cwiseProduct(w.biomass);
@@ -183,10 +192,10 @@ extern "C" SEXP endr_rates(SEXP ptr, SEXP state, SEXP mask) {
     const auto& p = endr::checked_plan(ptr);
     Rcpp::NumericVector y(state);
     endr::Indices live = Rcpp::as<endr::Indices>(mask);
-    if (y.size() != p.species + p.pools || static_cast<int>(live.size()) != p.species ||
+    if (y.size() != p.states() || static_cast<int>(live.size()) != p.species ||
         !std::all_of(live.begin(), live.end(), [](int b){ return b == 0 || b == 1; }))
         Rcpp::stop("Invalid native state or live mask.");
-    endr::Workspace work(p.species);
+    endr::Workspace work(p);
     Rcpp::NumericVector output(y.size());
     endr::evaluate(p, live, work, y.begin(), output.begin());
     return output;

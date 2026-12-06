@@ -31,6 +31,13 @@ Sparse is eligible for every native-capable built-in model. Grouped requires
 bioenergetic feeding. Dense is eligible at any size for fixed logistic-linear
 models with representable coefficients. Scheduled R interventions work with
 each native kernel.
+Mycorrhizal models prepare nutrient access independently of the feeding
+kernel. \code{access_layout} identifies packed routes, exact shared profiles, or
+sparse or dense class matrices. \code{access_occupancy} gives the fraction of
+positive actor-stock coefficients and \code{access_fallback} reports an
+infeasible dense allocation. \code{feeding_stage} is \code{"empty"} for a web
+without feeding links. Automatic feeding uses sparse products on broad
+heterogeneous diets and grouped feeding on short or uniform bioenergetic diets.
 }
 \examples{
 spec <- default_model(food_web(list(grazer = "alga")))

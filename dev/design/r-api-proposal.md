@@ -4,6 +4,8 @@ Build a model in two steps. First, describe the ecology with reusable component 
 
 This proposal targets the supplied Julia source tree, which declares version **0.3.2**. The examples are proposed R calls. The [upstream audit](../porting/upstream-audit.md) identifies the evidence and the cases where the guide and source differ. The complete signatures for the ecological components, layers, and simulation outputs are in the [component reference](component-reference.md), [interaction-layer reference](interaction-layers.md), and [simulation and analysis reference](simulation-and-analysis.md).
 
+The proposed `mycorrhizal_intake()` extension groups environmental stocks by nutrient and gives each fungus a single producer host. Its design includes equivalent recipes using named profiles and tables. [Mycorrhizal intake](mycorrhizal-intake.md)
+
 ## The same model using pipes or addition
 
 A grazer eats algae. Here the grazer has a background mortality of 0.02 and the producer has none. Giving rates and initial biomasses names lets the caller enter the two species in either order.

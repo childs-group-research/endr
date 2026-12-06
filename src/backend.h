@@ -16,6 +16,8 @@ using Sparse = Eigen::SparseMatrix<double, Eigen::RowMajor>;
 using Indices = std::vector<int>;
 
 enum class Feeding { bioenergetic, classic, linear };
+enum class Growth { logistic, nutrient, mycorrhizal };
+struct MycoPlan;
 
 struct LinearCoefficientOverflow {};
 
@@ -32,9 +34,11 @@ struct GroupedDiet {
 };
 
 struct Plan {
-    int species, pools;
+    int species, pools, fungi = 0;
+    int states() const { return species + pools + fungi; }
     Feeding feeding;
-    bool nutrient_growth;
+    Growth growth_law;
+    std::shared_ptr<const MycoPlan> myco;
     Indices producers, consumers;
     std::unique_ptr<GroupedDiet> grouped;
     Sparse denominator_weights, gain_weights, loss_weights, signed_matrix;

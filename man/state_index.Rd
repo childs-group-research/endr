@@ -11,12 +11,12 @@ state_index(x)
 }
 \value{
 A data frame with the one-based \code{state_index}, the \code{compartment}
-(\code{"species"} or \code{"nutrients"}), the one-based \code{index} within the
+(\code{"species"}, \code{"nutrients"} or \code{"fungi"}), the one-based \code{index} within the
 compartment and the state \code{name}. Within each compartment, the order
 matches the columns of \code{\link[=biomass_matrix]{biomass_matrix()}} or \code{\link[=nutrient_matrix]{nutrient_matrix()}}.
 }
 \description{
-Species precede nutrients. A nutrient-intake model integrates nutrient
+Species precede environmental stocks and fungi. A nutrient-intake model integrates nutrient
 abundances. A logistic model integrates species alone, even when its
 structural network contains nutrient nodes.
 }
