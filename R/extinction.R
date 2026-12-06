@@ -134,7 +134,8 @@ integrate_states <- function(model, state, times, solver, control, steady_state,
       states[next_row, ] <- state
       next_row <- next_row + 1L
       if (!is.null(steady_state) && current != times[1L] && !pending_event) {
-        rates <- biomass_rates(current, state, plan, live)
+        rates <- if (is.null(native)) biomass_rates(current, state, plan, live) else
+          native_rates(plan, state, live, native)
         if (any(!is.finite(rates))) {
           reason <- "The derivative was nonfinite at a steady-state check."
           end_abort(reason, "end_solver_error", engine = solver$engine, method = solver$method,

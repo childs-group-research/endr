@@ -18,10 +18,24 @@ backend_record <- function(requested, effective = NA_character_, density = NA_re
   list(requested = requested, effective = effective, density = density, reason = reason)
 }
 
+mycorrhizal_feeding_kernel <- function(plan) {
+  consumer <- plan$consumer
+  rows <- unique(consumer)
+  if (length(consumer) < 16 * max(1L, length(rows))) return("grouped")
+  resource <- plan$resource
+  # Grouped diets factor one preference per uniform row and one efficiency per uniform prey.
+  heterogeneous <- function(index, value) {
+    first <- match(index, index)
+    length(unique(index[value != value[first]])) / length(unique(index))
+  }
+  if (max(heterogeneous(consumer, plan$preference), heterogeneous(resource, plan$efficiency)) >= 0.25)
+    "sparse" else "grouped"
+}
+
 select_backend <- function(plan, request) {
   custom <- custom_layer_forms(plan)
   logistic <- identical(plan$growth, "logistic_growth")
-  supported_growth <- logistic || identical(plan$growth, "nutrient_intake")
+  supported_growth <- logistic || plan$growth %in% c("nutrient_intake", "mycorrhizal_intake")
   eligible <- character()
   if (supported_growth && !length(custom)) {
     eligible <- switch(plan$response,
@@ -41,6 +55,8 @@ select_backend <- function(plan, request) {
   }
   # The signed coefficient builder makes the fixed linear density decision.
   kernel <- if (request != "auto" || "dense" %in% eligible) request else eligible[1L]
+  if (request == "auto" && plan$growth == "mycorrhizal_intake" && plan$response == "bioenergetic_response")
+    kernel <- mycorrhizal_feeding_kernel(plan)
   cached <- plan$cache
   if (.Call(C_endr_plan_alive, cached$pointer) &&
       (identical(kernel, cached$info$effective) ||
@@ -61,7 +77,10 @@ select_backend <- function(plan, request) {
                 notice = paste("Using the R backend.", reason)))
   }
   native <- .Call(C_endr_plan_info, pointer)
-  list(info = backend_record(request, native$effective, native$density, native$reason), pointer = pointer)
+  info <- backend_record(request, native$effective, native$density, native$reason)
+  fields <- intersect(c("access_layout", "access_occupancy", "access_fallback", "feeding_stage"), names(native))
+  info[fields] <- native[fields]
+  list(info = info, pointer = pointer)
 }
 
 prepare_model_backend <- function(model, request) {
@@ -95,7 +114,7 @@ restore_native_model <- function(model) {
 
 #' Inspect the derivative backend of a model or simulation
 #'
-#' Automatic selection uses grouped feeding for bioenergetic responses.
+#' Automatic selection uses grouped feeding for ordinary bioenergetic models.
 #' For logistic growth with fixed linear feeding it uses dense storage when the
 #' original model has at least 128 species and at least 20 percent of the signed
 #' interaction matrix is occupied. Other built-in combinations use sparse
@@ -108,6 +127,19 @@ restore_native_model <- function(model) {
 #' bioenergetic feeding. Dense is eligible at any size for fixed logistic-linear
 #' models with representable coefficients. Scheduled R interventions work with
 #' each native kernel.
+#' Mycorrhizal models prepare nutrient access independently of the feeding
+#' kernel. `access_layout` identifies packed routes, exact shared profiles, or
+#' sparse or dense class matrices. `access_occupancy` gives the fraction of
+#' positive actor-stock coefficients and `access_fallback` reports an
+#' infeasible dense allocation. `feeding_stage` is `"empty"` for a web
+#' without feeding links. Automatic selection packs routes when the combined
+#' count of plants and fungi is at most eight and there are at most six stocks.
+#' From 32 actors, it shares profiles when at
+#' most one eighth of the rows are distinct. Other communities use dense
+#' blocks at 19 percent access occupancy or higher and sparse blocks below.
+#' Bioenergetic feeding switches to sparse products at a mean of 16 prey per
+#' consumer or more when at least a quarter of consumers vary in preference
+#' across prey or a quarter of prey vary in efficiency across consumers.
 #'
 #' @param x A built model or a solution from [simulate_model()].
 #' @return A list with the requested and effective backend, signed matrix
@@ -137,10 +169,11 @@ backend_info <- function(x) {
   end_abort("Supply a built model or a solution from simulate_model().")
 }
 
-make_native_plan <- function(plan, kernel = "sparse", dense_byte_limit = Inf) {
+make_native_plan <- function(plan, kernel = "sparse", dense_byte_limit = Inf, access_layout = "auto") {
   # Edge coefficients already follow the realised (consumer, resource) coordinates.
   numeric_sparse <- function(x) methods::as(methods::as(x * 1, "generalMatrix"), "CsparseMatrix")
   crowding <- plan$parameters$producers_competition
+  if (identical(plan$growth, "mycorrhizal_intake")) plan$access_layout <- access_layout
   if (!is.null(crowding)) crowding <- numeric_sparse(crowding)
   exposure <- lapply(plan$layers, function(layer) {
     numeric_sparse(Matrix::t(layer$links) * layer$intensity)
@@ -150,5 +183,5 @@ make_native_plan <- function(plan, kernel = "sparse", dense_byte_limit = Inf) {
 
 native_rates <- function(plan, state, live = rep(TRUE, length(plan$labels)), pointer = plan$cache$pointer) {
   values <- .Call(C_endr_rates, pointer, as.double(state), live)
-  stats::setNames(values, c(plan$labels, plan$nutrient_labels))
+  stats::setNames(values, c(plan$labels, plan$nutrient_labels, plan$fungal_labels))
 }

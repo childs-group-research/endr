@@ -87,6 +87,12 @@ The compiled backend adds R implementation tasks to the queue. The existing veri
 
 The [framework inventory](coverage-framework.tsv) links resolved law pairs, layer subsets and model ownership to their compiled tests. The [simulation inventory](coverage-simulation.tsv) links solver and extinction contracts and includes R-extension records for kernel selection, registered callbacks and full-call timings. The binding index continues to enumerate the pinned Julia exports.
 
+## Mycorrhizal intake
+
+Native coverage adds prepared access storage, host-specific growth and payment, zero-link and consumer kernels, state and root callback parity, selection, and whole-call performance before release. The developer probe supplies comparative measurements. Queue rows require integrated R tests and installed runs to reach `verified`. [Backend tasks](mycorrhizal-intake.md#native-integration-and-acceptance) · [Benchmark evidence](../benchmarks/mycorrhizal/README.md)
+
+The `r-extension` records for `mycorrhizal_intake()` follow the four community mappings from declaration through rate calculation and simulation. The component inventory covers membership, access, parameter axes and selectivity. The framework inventory covers composition, inspection and backend selection. The simulation inventory covers direct delivery, host payments, state handling, ordinary nutrient-model reduction and the worked example. Expected values come from the model equations and an R comparison with `nutrient_intake()`. The Julia export census and pinned combination fixtures retain their upstream scope. [API design](../design/mycorrhizal-intake.md) · [Implementation plan and reference cases](mycorrhizal-intake.md)
+
 ## Keeping the coverage current
 
 1. When adding or splitting a behaviour, update its queue row and the `behaviour_ids` on the relevant inventory records. An inventory record can describe several tasks. Verify the part assigned to each task and preserve remaining decision gates.

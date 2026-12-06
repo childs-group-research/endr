@@ -1,5 +1,7 @@
 # endr 0.0.0.9000
 
+* `mycorrhizal_intake()` adds host-specific fungal partners and multiple environmental stocks per nutrient. Plants and fungi can draw from different stocks. `host_selectivity()` lets plants reward partners according to the limitation they relieve. Use `fungi` in `simulate_model()` to set initial fungal biomass and `fungal_matrix()` to extract its trajectory. Consumers retain their usual feeding laws. The producer-growth vignette works through the same clover and ryegrass community using named profiles and four tables.
+
 * `simulate_model()` now runs built-in equations through compiled deSolve callbacks. Use `backend` on `build_model()` or `simulate_model()` to select a kernel, and `backend_info()` to inspect the choice. Automatic selection retains R evaluation for custom layer functions. When a signed logistic-linear coefficient exceeds the range of a double, a console message explains the switch to R.
 
 * The installed field guide now includes eleven worked ecological analyses and a reference to model combinations, notation, defaults, and functions. Start with `vignette("alga-grazer", package = "endr")` or follow a 50-species niche food web through an extinction with `vignette("large-food-web", package = "endr")`.

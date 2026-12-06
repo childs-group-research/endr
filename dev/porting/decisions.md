@@ -135,6 +135,18 @@ The first assignment builds a [named two-species food web](first-task.md) throug
 
 A single producer with unit self-crowding, growth rate 2 and initial biomass equal to its carrying capacity of `1e-309` gives a zero derivative in R. Its signed diagonal would be `-2 / 1e-309`. With extinction disabled, LSODAR and RADAU should both preserve the initial biomass at times 0 and 1. [Regression tests](../../tests/testthat/test-backends.R)
 
+## Host-specific mycorrhizal fungi
+
+**Accepted 6 December 2026.** The baseline mycorrhizal model extends explicit nutrient-limited growth. Each fungus associates with exactly one plant species. A plant can host any number of fungi, and each fungus can improve its host's affinity for any subset of the nutrients the plant uses. The host meets fungal demand up to a single supply cap proportional to its biomass. When combined demand exceeds the cap, each partner receives the same fraction of its request.
+
+Host selectivity is an optional variant. The host discounts each partner's request according to its contribution to relieving the plant's current nutrient limitation, then applies the same supply cap. Zero selectivity recovers the baseline transfers.
+
+**API choice, 6 December 2026.** `mycorrhizal_intake()` occupies the producer-growth slot and accepts four mappings. `hosts` assigns each fungus to one food-web producer and `stocks` assigns each environmental stock to one nutrient class. `root_access` and `fungal_access` accept shared or individual stock profiles, sparse tables or matrices. An omitted access pair has coefficient zero. Named membership vectors and two-column tables express the same relationships. Each stock has its own supply, turnover and initial abundance. Each plant combines sources of the same required class before applying limitation. A fungal withdrawal goes directly to its sole host and debits its source stock once. Both payment variants use these mappings. [API and worked example](../design/mycorrhizal-intake.md) · [Implementation and numerical checks](mycorrhizal-intake.md)
+
+**Backend scope, 6 December 2026.** Baseline and selective mycorrhizal simulations require a compiled backend, including communities with consumers. The implementation plan retains the R equations as a reference and extends the package's single-threaded Eigen/deSolve path. The proposed access and feeding choices come from local measurements. Final crossover rules depend on installed-package and cross-platform timings. [Study](../benchmarks/mycorrhizal/README.md) · [Backend plan](mycorrhizal-intake.md#native-plan-and-access-layouts)
+
+The installed Windows, Linux and macOS measurements supported retaining the local selection rules. Small systems use packed routes, repeated access profiles can share storage, and other systems switch from sparse to dense at 19% occupancy. Consumer feeding is selected independently. The per-seed intervals leave open whether the automatic choice is within 5% of the fastest native alternative on every workload. [Cutoffs and locally tested sizes](../benchmarks/mycorrhizal/README.md#installed-package-on-macos) · [Release measurements](../benchmarks/mycorrhizal/README.md#hosted-release-checks-on-6-december-2026)
+
 ## Decisions still open
 
 The [porting map](porting-map.tsv) tracks any new questions under `needs-decision`. Record each accepted decision here with its effect on results and its regression test.

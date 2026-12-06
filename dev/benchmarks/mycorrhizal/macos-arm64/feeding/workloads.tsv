@@ -1,0 +1,21 @@
+id	p	f	k	j	density	shared	consumers	diet	law	strength	solve	profile_fraction	heterogeneous
+weight-3	256	512	4	32	0.025	FALSE	256	3	bio	0		NA	weight
+weight-16	256	512	4	32	0.025	FALSE	256	16	bio	0		NA	weight
+weight-32	256	512	4	32	0.025	FALSE	256	32	bio	0		NA	weight
+weight-64	256	512	4	32	0.025	FALSE	256	64	bio	0		NA	weight
+weight-128	256	512	4	32	0.025	FALSE	256	128	bio	0		NA	weight
+efficiency-3	256	512	4	32	0.025	FALSE	256	3	bio	0		NA	efficiency
+efficiency-16	256	512	4	32	0.025	FALSE	256	16	bio	0	lsodar	NA	efficiency
+efficiency-32	256	512	4	32	0.025	FALSE	256	32	bio	0		NA	efficiency
+efficiency-64	256	512	4	32	0.025	FALSE	256	64	bio	0		NA	efficiency
+efficiency-128	256	512	4	32	0.025	FALSE	256	128	bio	0	lsodar	NA	efficiency
+both-3	256	512	4	32	0.025	FALSE	256	3	bio	0		NA	both
+both-16	256	512	4	32	0.025	FALSE	256	16	bio	0	lsodar	NA	both
+both-32	256	512	4	32	0.025	FALSE	256	32	bio	0		NA	both
+both-64	256	512	4	32	0.025	FALSE	256	64	bio	0		NA	both
+both-128	256	512	4	32	0.025	FALSE	256	128	bio	0	lsodar	NA	both
+uniform-3	256	512	4	32	0.025	FALSE	256	3	bio	0		NA	uniform
+uniform-16	256	512	4	32	0.025	FALSE	256	16	bio	0		NA	uniform
+uniform-32	256	512	4	32	0.025	FALSE	256	32	bio	0		NA	uniform
+uniform-64	256	512	4	32	0.025	FALSE	256	64	bio	0		NA	uniform
+uniform-128	256	512	4	32	0.025	FALSE	256	128	bio	0		NA	uniform

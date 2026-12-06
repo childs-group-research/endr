@@ -22,7 +22,9 @@ An \code{end_spec} that can be extended with \code{+} or the native pipe.
 \description{
 A bare food web acquires logistic producer growth, bioenergetic feeding,
 metabolism and zero background mortality. Values are resolved at build time.
-Nutrient inputs select nutrient-limited growth. A \code{\link[=temperature]{temperature()}} declaration
+Nutrient inputs select nutrient-limited growth. When the growth law is
+inferred, a mycorrhizal-specific child such as \code{\link[=fungal_hosts]{fungal_hosts()}} or
+\code{\link[=nutrient_stocks]{nutrient_stocks()}} selects \code{\link[=mycorrhizal_intake]{mycorrhizal_intake()}}. A \code{\link[=temperature]{temperature()}} declaration
 selects classic feeding and the Binzer rates for automatically supplied
 growth, carrying capacity (for logistic growth), metabolism, attack and
 handling. Explicit component recipes retain their supplied values.

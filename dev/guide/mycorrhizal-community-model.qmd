@@ -1,0 +1,196 @@
+---
+title: "Host-specific mycorrhizal dynamics with multiple sources per nutrient"
+lang: en-GB
+toc: true
+toc-depth: 1
+number-sections: true
+format:
+  html:
+    html-math-method: mathml
+    embed-resources: true
+---
+
+The **baseline model** gives each nutrient one role in plant growth and any number of environmental sources. Roots and fungi can differ in their access to each source. Every fungus delivers the nutrients it acquires directly to its sole host. The host supplies resources to its fungi in proportion to their demands whenever its supply cap binds.
+
+The **optional host-selectivity variant** lets a plant discount a fungal request according to how much that fungus relieves its current nutrient limitation.
+
+# Populations and nutrient stocks
+
+| State | Meaning |
+|---|---|
+| $P_i(t)$ | Biomass density of plant species $i$ |
+| $M_f(t)$ | Biomass density of fungal species $f$ |
+| $X_{kj}(t)$ | Environmental stock or concentration of nutrient $k$ in source $j$ |
+
+Each fungus has exactly one host species $h(f)$. Plant $i$ can have any number of fungal partners, denoted by $\mathcal F_i=\{f:h(f)=i\}$. Each plant requires a nonempty set of essential nutrients $\mathcal K_i$, and each nutrient $k$ has a set of sources $\mathcal J_k$.
+
+Plant and fungal biomasses use a common biomass-density scale. All sources of a given nutrient use the same elemental units, for example milligrams of P per kilogram of soil. Each unit of environmental P belongs to one source stock at a time. Initial biomasses and stocks are nonnegative.
+
+# Access to sources and plant production
+
+Let $a_{ikj}\geq0$ be plant $i$’s direct root access to source $j$ of nutrient $k$. Let $c_{fkj}\geq0$ be fungus $f$’s contribution to its host’s access to that source per unit fungal biomass. The source’s effective availability to plant $i$ is
+
+$$
+E_{ikj}
+=
+X_{kj}\left(a_{ikj}+\sum_{f\in\mathcal F_i}c_{fkj}M_f\right).
+$$
+
+Combine sources **within each nutrient**, then apply limitation **across essential nutrients**:
+
+$$
+E_{ik}=\sum_{j\in\mathcal J_k}E_{ikj},
+\qquad
+G_i=\min_{k\in\mathcal K_i}
+       \frac{E_{ik}}{K^*_{ik}+E_{ik}},
+\qquad
+A_i=r_iP_iG_i .
+$$
+
+Here $K^*_{ik}>0$ is the half-saturation value on the effective-availability scale, $r_i$ is the maximum production rate per unit plant biomass, and $A_i$ is gross plant production.
+
+For example, suppose one plant has a directly accessible P source $X_{\mathrm P1}$ and a second source $X_{\mathrm P2}$ that its fungus can exploit. Its effective P availability could be
+
+$$
+E_{i\mathrm P}
+=
+X_{\mathrm P1}+(\varepsilon+cM_f)X_{\mathrm P2}.
+$$
+
+Setting $\varepsilon=0$ makes the second source entirely fungus-dependent. A small positive $\varepsilon$ gives roots some direct access. Both sources satisfy the same P requirement. When nitrogen is abundant and P limits growth, their combined availability determines production.
+
+**Biological assumption.** Once acquired, a unit of an element serves the same plant requirement whichever source supplied it. Root and fungal contributions to access add, and production responds to the most limiting essential element.
+
+# Root uptake and direct fungal delivery
+
+Let $v_{ki}\geq0$ be the amount of nutrient $k$ required per unit of gross production by plant $i$. Set $v_{ki}=0$ for elements outside $\mathcal K_i$. The plant’s total withdrawal of nutrient $k$ is $v_{ki}A_i$.
+
+Allocate that withdrawal across sources and uptake routes in proportion to their contributions to $E_{ik}$. For $E_{ik}>0$, direct root uptake and delivery by each fungus $f\in\mathcal F_i$ are
+
+$$
+U^{\mathrm{root}}_{ikj}
+=
+v_{ki}A_i\frac{a_{ikj}X_{kj}}{E_{ik}},
+\qquad
+U^{f}_{ikj}
+=
+v_{ki}A_i\frac{c_{fkj}M_fX_{kj}}{E_{ik}}.
+$$
+
+Set these fluxes to zero for an unused element or when $E_{ik}=0$. Total extraction from source $j$ for plant $i$ is
+
+$$
+U_{ikj}=U^{\mathrm{root}}_{ikj}
+       +\sum_{f\in\mathcal F_i}U^{f}_{ikj},
+\qquad
+\sum_{j\in\mathcal J_k}U_{ikj}=v_{ki}A_i.
+$$
+
+**Biological assumption.** The flux $U^{f}_{ikj}$ goes directly from source $X_{kj}$, through fungus $f$, to its host. Mobilisation, transport, and incorporation into plant production occur on the same model timescale. Other plants can compete for the environmental stock through their own uptake routes. The source balance counts each withdrawal once.
+
+# Baseline transfers from plants to fungi {#sec-baseline-transfers}
+
+Fungus $f$ requests host resources at rate $q_f$. Plant $i$ has one maximum supply rate $C_i$ shared by all its partners:
+
+$$
+q_f=\frac{r_{M,f}M_f}{e_f},
+\qquad
+C_i=\sigma_iP_i.
+$$
+
+Here $r_{M,f}$ is potential fungal production per unit fungal biomass, $e_f>0$ is the fungal biomass yield per unit of host resource, and $\sigma_i$ is maximum supply per unit plant biomass. On a common carbon-equivalent basis, $0<e_f\leq1$.
+
+Write $\widehat q_f$ for the request the host accepts before applying its supply cap. **In the baseline, $\widehat q_f=q_f$.** For $i=h(f)$, the realised transfer to fungus $f$ is
+
+$$
+Q_i=\sum_{g\in\mathcal F_i}\widehat q_g,
+\qquad
+S_f=
+\begin{cases}
+\widehat q_f\min(1,C_i/Q_i), & Q_i>0,\\
+0, & Q_i=0.
+\end{cases}
+$$
+
+**Biological assumption.** A plant meets all requests it can afford. When the cap binds, each partner receives the same fraction of its request. The cap depends on standing plant biomass, so a plant can supply fungi during a period of low production at a cost to its own biomass. A fungus with a single host has that host as its entire source of growth resources.
+
+# Population and source dynamics
+
+The complete baseline system is
+
+$$
+\boxed{
+\begin{aligned}
+\frac{dP_i}{dt}
+&=A_i-(x_i+d_i)P_i-\sum_{f\in\mathcal F_i}S_f,\\[4pt]
+\frac{dM_f}{dt}
+&=e_fS_f-x_{M,f}M_f,\\[4pt]
+\frac{dX_{kj}}{dt}
+&=D_{kj}(R_{kj}-X_{kj})-\sum_i U_{ikj}.
+\end{aligned}}
+$$
+
+Plants lose biomass through metabolism $x_i$, mortality or senescence $d_i$, and transfers to fungi. Fungi grow from realised host transfers and lose biomass at rate $x_{M,f}M_f$.
+
+Each environmental source relaxes toward its own supply level $R_{kj}$ at rate $D_{kj}$. A finite, unreplenished reserve can be represented by $X_{kj}(0)>0$ and $D_{kj}=0$. Nutrient withdrawal follows **gross plant production**, before mortality and fungal payments. Biomass turnover losses leave the tracked system.
+
+All growth, loss, turnover, and maximum supply rate coefficients are nonnegative and have units of inverse time. The $a_{ikj}$ are dimensionless, the $c_{fkj}$ have units of inverse fungal biomass density, and $v_{ki}$ converts plant biomass density into the stock units of nutrient $k$.
+
+# Optional variant with selective hosts
+
+A selective plant evaluates each partner by how much its current biomass relieves nutrient limitation. For fungus $f$ on host $i$, omit that fungus’s contribution across **all sources of every required nutrient**, holding the environmental stocks and other fungal biomasses fixed:
+
+$$
+E_{ik}^{(-f)}
+=
+E_{ik}-M_f\sum_{j\in\mathcal J_k}c_{fkj}X_{kj},
+\qquad
+G_i^{(-f)}
+=
+\min_{k\in\mathcal K_i}
+\frac{E_{ik}^{(-f)}}{K^*_{ik}+E_{ik}^{(-f)}}.
+$$
+
+The partner’s benefit score is $b_f=G_i-G_i^{(-f)}$. The corresponding gain in gross plant production at that state is $r_iP_i b_f$. Recalculating the minimum gives credit to a fungus that keeps a second element from becoming limiting.
+
+Let $s_i\in[0,1]$ be host selectivity and $\delta_i>0$ the smallest benefit the host will fund under full selectivity. Define
+
+$$
+b_i^\star=\max\!\left(\{\delta_i\}\cup
+             \{b_g:g\in\mathcal F_i,\ q_g>0\}\right).
+$$
+
+For a fungus with positive demand, use the following accepted request in the transfer rule of [section 4](#sec-baseline-transfers):
+
+$$
+\widehat q_f=
+\begin{cases}
+q_f\exp\!\left[-\dfrac{s_i}{1-s_i}(b_i^\star-b_f)\right],
+&0\leq s_i<1,\\[7pt]
+q_f\,\mathbf{1}\{b_f=b_i^\star\},
+&s_i=1.
+\end{cases}
+$$
+
+A fungus with zero demand receives zero transfer.
+
+- **At $s_i=0$**, the baseline is recovered exactly.
+- **At intermediate selectivity**, the host progressively discounts requests from fungi providing less relief.
+- **At $s_i=1$**, only the best partner meeting the threshold is funded. Equally good qualifying partners share the available supply in proportion to demand. If none qualifies, the plant retains its resources.
+
+**Biological assumption.** A selective host responds immediately to the relief its partners currently deliver. A fungus can carry substantial P flux and earn little reward if another element limits growth even in its absence. Withholding host resources affects fungal production immediately, and the resulting change in fungal biomass alters subsequent nutrient access.
+
+# Boundary and reference cases
+
+An empty source supplies zero flux through every route. A plant can continue growing from other sources of that element. If access to **all** sources of a required element falls to zero, gross production stops. A plant or fungus at zero biomass stays absent until introduced.
+
+With one source per nutrient and $a_{ik1}=1$, the model reduces to the earlier host-specific formulation because
+
+$$
+\frac{E_{ik}}{K^*_{ik}+E_{ik}}
+=
+\frac{X_{k1}}
+{K^*_{ik}/\!\left(1+\sum_{f\in\mathcal F_i}c_{fk1}M_f\right)+X_{k1}}.
+$$
+
+With fungal biomass also set to zero, this gives the original explicit nutrient-limited growth law.

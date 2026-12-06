@@ -14,7 +14,8 @@ Would an algal bed produce more biomass if we removed a competitor or added
 phosphorus? The first question can be answered with a crowding coefficient.
 The second needs a nutrient pool that producers deplete and the environment
 replenishes. We will start with the alga and kelp, then isolate the alga to
-see what its biomass tells us about the pool.
+see what its biomass tells us about the pool. We finish with two plants
+that share the same soil phosphorus but have different fungal partners.
 
 ## When a neighbour counts towards carrying capacity
 
@@ -301,5 +302,91 @@ larger grazer peak, followed by a deeper algal trough. Now read across the
 logistic row. At time 10, 0.062 units of alga remain under bioenergetic
 feeding, 0.267 under classic feeding and 0.196 under linear feeding.
 The single starting observation concealed all three outcomes.
+
+## When fungi give plants access to bound phosphorus
+
+Clover and ryegrass share soil containing nitrate, labile phosphorus and
+bound phosphorus. Both plants take up nitrate and labile P through their
+roots. Clover hosts two fungi that can also reach bound P. Each fungus
+delivers what it takes up directly to clover. Ryegrass has no fungal partner.
+
+### Describe the community with named profiles
+
+The names of `hosts` identify the fungi, and each entry gives its sole host.
+The names of `stocks` identify the three environmental pools. The values `"N"`
+and `"P"` group them into two nutrient requirements. A single root profile
+applies to both plants. The list of fungal profiles lets each fungus reach a
+different combination of stocks. Each omitted route has zero access.
+
+```{r myco-example-file, include=FALSE}
+myco_file <- system.file("examples", "mycorrhizal-community.R", package = "endr", mustWork = TRUE)
+if (isTRUE(getOption("knitr.in.progress"))) {
+  knitr::read_chunk(myco_file)
+} else {
+  source(myco_file, local = TRUE)
+}
+```
+
+```{r myco-profiles}
+```
+
+### Specify the same measurements as tables
+
+Each access row records one actor, one stock and one coefficient. The
+membership tables set the order of stocks and fungi. The access rows below
+are deliberately in a different order.
+
+```{r myco-tables}
+```
+
+```{r myco-inspect}
+```
+
+Start each P stock at 1 and each fungus at biomass 0.5. Clover's roots
+supply an effective P availability of 1. Its fungi add
+$0.5(0.8) + 0.5(0.2 + 0.4) = 0.7$, giving 1.7 in total. Ryegrass has
+effective P availability 1. Each plant combines its sources of P before
+comparing P saturation with N saturation. Actual withdrawals depend on
+gross plant production and are charged to the stocks that supplied them.
+
+### Follow plants, stocks and fungal biomass
+
+Pass plant biomass through `initial`, the three stock abundances through
+`nutrients`, and the two partner biomasses through `fungi`. Both specifications
+give the same trajectory. These three extractors return the observations
+on their respective axes.
+
+```{r myco-solve}
+```
+
+Under the baseline rule, each host meets fungal carbon demand up to a cap
+proportional to its biomass. These two fungi start with equal biomass,
+growth rates and yields, so clover pays them equally. By time 1, clover and
+ryegrass both have biomass near 2.35 despite their different access to P.
+The bound P stock has risen to about 1.45 because its environmental renewal
+has exceeded fungal withdrawal. A finite bound reserve can be specified
+with `turnover = c(nitrate = 0.25, labile_P = 0.25, bound_P = 0)` inside
+`mycorrhizal_intake()`.
+
+### Reward the partner that relieves limitation
+
+Keep the same soil and associations and give clover full selectivity. The
+host scores each partner by recalculating its limiting growth factor with
+that partner absent. At the initial state the score for `f1` is about
+0.022 and the score for `f2` is about 0.016. With a minimum benefit of
+0.02, `f1` receives the initial payment. The short run shows how their
+biomasses begin to diverge. Intermediate strengths discount lower-scoring
+requests, and a strength of zero recovers the baseline.
+
+```{r myco-selectivity}
+```
+
+```{r myco-backend}
+```
+
+This small system uses packed access routes and has an empty feeding web.
+Adding a grazer to the food web keeps the fungal partners on their own
+state axis. `backend_info()` reports the stock-access layout and the
+consumer feeding kernel separately.
 
 [Previous: How consumers feed](consumer-feeding.html) · [Next: Body size, metabolism, and temperature](traits-temperature.html) · [All chapters](index.html)

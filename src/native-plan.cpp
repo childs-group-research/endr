@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "mycorrhiza.h"
 
 namespace endr {
 
@@ -35,7 +36,11 @@ Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure,
            const std::string& kernel, double dense_byte_limit) {
     species = Rf_length(plan["labels"]);
     pools = Rf_length(plan["nutrient_labels"]);
-    nutrient_growth = Rcpp::as<std::string>(plan["growth"]) == "nutrient_intake";
+    const std::string law = Rcpp::as<std::string>(plan["growth"]);
+    if (law == "logistic_growth") growth_law = Growth::logistic;
+    else if (law == "nutrient_intake") growth_law = Growth::nutrient;
+    else if (law == "mycorrhizal_intake") growth_law = Growth::mycorrhizal;
+    else Rcpp::stop("Unknown native growth law.");
     std::string response = Rcpp::as<std::string>(plan["response"]);
     if (response == "bioenergetic_response") feeding = Feeding::bioenergetic;
     else if (response == "classic_response") feeding = Feeding::classic;
@@ -57,9 +62,28 @@ Plan::Plan(const Rcpp::List& plan, SEXP crowd, const Rcpp::List& exposure,
     growth = vector_field(p, "growth_rate", species);
     mortality = vector_field(p, "mortality", species);
     metabolism = vector_field(p, "metabolism", species);
-    if (nutrient_growth) {
-        concentration = nutrient_matrix(p, "nutrient_concentration", producers.size(), pools);
-        nutrient_half = nutrient_matrix(p, "nutrient_half_saturation", producers.size(), pools);
+    if (growth_law != Growth::logistic) {
+        int classes = pools;
+        if (growth_law == Growth::mycorrhizal) {
+            fungi = Rf_length(plan["fungal_labels"]);
+            if (static_cast<double>(species) + pools + fungi > std::numeric_limits<int>::max())
+                Rcpp::stop("Too many native states.");
+            Rcpp::List m = plan["myco"];
+            myco = std::make_shared<MycoPlan>(m, producers.size(), fungi, pools, dense_byte_limit,
+                                              Rcpp::as<std::string>(plan["access_layout"]));
+            classes = myco->classes;
+        }
+        concentration = nutrient_matrix(p, "nutrient_concentration", producers.size(), classes);
+        nutrient_half = nutrient_matrix(p, "nutrient_half_saturation", producers.size(), classes);
+        if (myco) {
+            Rcpp::List m = plan["myco"];
+            Rcpp::LogicalMatrix required = m["required"];
+            if (required.nrow() != nutrient_half.rows() || required.ncol() != classes)
+                Rcpp::stop("Invalid native requirement dimensions.");
+            for (int k = 0; k < classes; ++k)
+                for (int i = 0; i < required.nrow(); ++i)
+                    if (!required(i,k)) nutrient_half(i,k) = 0;
+        }
         turnover = vector_field(p, "nutrient_turnover", pools);
         supply = vector_field(p, "nutrient_supply", pools);
     } else {
@@ -122,9 +146,16 @@ extern "C" SEXP endr_plan_info(SEXP pointer) {
     BEGIN_RCPP
     const auto& p = endr::checked_plan(pointer);
     const char* kernel = p.grouped ? "grouped" : p.dense_matrix.size() ? "dense" : "sparse";
-    return Rcpp::List::create(Rcpp::_["effective"] = kernel, Rcpp::_["density"] = p.density,
+    Rcpp::List info = Rcpp::List::create(Rcpp::_["effective"] = kernel, Rcpp::_["density"] = p.density,
                               Rcpp::_["reason"] = p.dense_fallback ? Rcpp::String("Dense allocation infeasible.")
                                                                   : Rcpp::String(NA_STRING));
+    if (p.myco) {
+        info["access_layout"] = p.myco->layout;
+        info["access_occupancy"] = p.myco->occupancy;
+        info["access_fallback"] = p.myco->fallback;
+        info["feeding_stage"] = p.consumers.empty() ? "empty" : kernel;
+    }
+    return info;
     END_RCPP
 }
 
@@ -152,6 +183,7 @@ extern "C" SEXP endr_plan_bytes(SEXP pointer) {
         bytes += sizeof(double) * (d.weight.size() + d.efficiency.size() +
                                   d.row_weight.size() + d.prey_efficiency.size());
     }
+    if (p.myco) bytes += p.myco->plan_bytes();
     return Rf_ScalarReal(static_cast<double>(bytes));
     END_RCPP
 }
@@ -159,6 +191,14 @@ extern "C" SEXP endr_plan_bytes(SEXP pointer) {
 extern "C" SEXP endr_plan_layout(SEXP pointer) {
     BEGIN_RCPP
     const auto& plan = endr::checked_plan(pointer);
+    if (plan.myco) {
+        const auto& m = *plan.myco;
+        return Rcpp::List::create(Rcpp::_["access"] = m.layout, Rcpp::_["profile"] = m.profile,
+            Rcpp::_["producer"] = plan.producers, Rcpp::_["host"] = m.host, Rcpp::_["stock_class"] = m.stock_class,
+            Rcpp::_["access_bytes"] = static_cast<double>(m.access_bytes()),
+            Rcpp::_["scratch_bytes"] = m.scratch_bytes(), Rcpp::_["selective"] = m.selective,
+            Rcpp::_["signed"] = plan.signed_matrix.rows() > 0);
+    }
     if (plan.grouped)
         return Rcpp::List::create(Rcpp::_["offsets"] = plan.grouped->offsets,
                                   Rcpp::_["row_weight"] = plan.grouped->row_weight,

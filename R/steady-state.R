@@ -1,6 +1,6 @@
 #' Stop a simulation when rates remain small
 #'
-#' The simulation checks species and nutrient derivatives at each requested
+#' The simulation checks food-web species, nutrient and fungal derivatives at each requested
 #' observation after the initial time. Every state must satisfy
 #' `abs(rate) <= atol + rtol * abs(state)`. An extinction or intervention
 #' resets the count. Counting can begin at the observation of the last

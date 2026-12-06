@@ -1,7 +1,8 @@
 #' Integrate a model on an observation grid
 #'
-#' Solve the species biomass equations and, for nutrient-limited growth,
-#' the nutrient abundance equations at the requested times. Both LSODAR and
+#' Solve the biomass equations for food-web species, the environmental stock
+#' equations for nutrient-limited growth and, where present, the equations
+#' for fungal partners. Both LSODAR and
 #' RADAU locate downward crossings of species extinction thresholds between
 #' observations.
 #'
@@ -10,15 +11,18 @@
 #'   to repeat, one value per species in model order, or a fully named vector.
 #' @param times At least two strictly increasing finite observation times.
 #' @param ... Reserved. Solver settings must be supplied through `solver`.
-#' @param nutrients Initial nutrient abundances for [nutrient_intake()]. Supply
-#'   an unnamed scalar to repeat, one value per nutrient in model order, or a
+#' @param nutrients Initial abundances for the pools in [nutrient_intake()] or
+#'   the stocks in [mycorrhizal_intake()]. Supply an unnamed scalar to repeat,
+#'   one value per pool or stock in model order, or a
 #'   fully named vector. All values must be finite and nonnegative. Models
 #'   with logistic growth use `NULL` even if nutrient nodes were declared.
+#' @param fungi Initial fungal biomasses for [mycorrhizal_intake()]. Supply an
+#'   unnamed scalar or a complete positional or named vector when fungi are present.
 #' @param solver Controls from [solver_control()].
 #' @param extinction Controls from [extinction_control()]. Use `NULL` to
 #'   disable threshold detection. Species initially at zero stay extinct.
 #' @param steady_state Optional [steady_state_control()] for early stopping.
-#'   After the initial time, test species and nutrient rates on the observation
+#'   After the initial time, test the rates of all integrated states on the observation
 #'   grid. The default `NULL` integrates to the final requested time.
 #' @param events A list of [state_event()] updates. At a shared time, the
 #'   solver applies continuous extinctions first and updates in list order.
@@ -33,7 +37,8 @@
 #'   Status is `"steady_state"` when the stopping criterion is met, including
 #'   at the final observation, and `"completed"` for other successful runs.
 #'   Use [state_index()] to see the integrated state order and [biomass_matrix()]
-#'   or [nutrient_matrix()] to extract observations by compartment. Read
+#'   for food-web species, [nutrient_matrix()] for stocks and [fungal_matrix()]
+#'   for fungal partners. Read
 #'   removal times and causes with [extinctions()].
 #' @examples
 #' web <- food_web(data.frame(consumer = "grazer", resource = "alga"))
@@ -41,7 +46,7 @@
 #'                       times = 0:2, extinction = NULL)
 #' biomass_matrix(run)
 #' @export
-simulate_model <- function(model, initial, times, ..., nutrients = NULL,
+simulate_model <- function(model, initial, times, ..., nutrients = NULL, fungi = NULL,
                            solver = solver_control(), extinction = extinction_control(),
                            steady_state = NULL, events = list(), show_degenerated = TRUE,
                            backend = "auto") {
@@ -85,19 +90,25 @@ simulate_model <- function(model, initial, times, ..., nutrients = NULL,
     end_abort("This growth law has no nutrient states. Supply nutrients = NULL.")
   }
   if (length(nutrient_labels)) nutrients <- align_initial_state(nutrients, nutrient_labels, "nutrients")
+  if (length(plan$fungal_labels)) {
+    if (is.null(fungi)) end_abort("Supply initial fungal biomasses in fungi.")
+    fungi <- align_initial_state(fungi, plan$fungal_labels, "fungi")
+  } else if (length(fungi)) {
+    end_abort("This community has no fungal states.")
+  }
   if (!from_spec && !is.null(choice$notice)) message(choice$notice)
-  run <- integrate_states(model, c(biomass, nutrients), times, solver, extinction,
+  run <- integrate_states(model, c(biomass, nutrients, fungi), times, solver, extinction,
                           steady_state, events, native = choice$pointer)
   info <- choice$info
   info$adapter <- if (is.null(choice$pointer)) "r" else "native"
-  species_columns <- seq_along(biomass)
-  nutrient_columns <- length(biomass) + seq_along(nutrient_labels)
+  columns <- state_columns(plan)
   solution <- structure(
     list(time = run$time, status = run$status, solver = solver, model = model,
          backend = info, native_calls = run$native_calls,
          extinction = extinction, steady_state = steady_state, events = events, extinctions = run$log,
-         biomass = run$states[, species_columns, drop = FALSE],
-         nutrients = run$states[, nutrient_columns, drop = FALSE]),
+         biomass = run$states[, columns$species, drop = FALSE],
+         nutrients = run$states[, columns$nutrients, drop = FALSE],
+         fungi = run$states[, columns$fungi, drop = FALSE]),
     class = "end_solution"
   )
   if (show_degenerated) report_final_topology(solution)

@@ -197,7 +197,7 @@ solve_segment <- function(plan, initial, times, solver, live, threshold, native 
   # Retain any diagnostic issued on a successful integration.
   for (note in unique(backend_warnings)) warning(note, call. = FALSE)
   states[states < 0] <- 0
-  dimnames(states) <- list(NULL, c(plan$labels, plan$nutrient_labels))
+  dimnames(states) <- list(NULL, c(plan$labels, plan$nutrient_labels, plan$fungal_labels))
   counts <- if (is.null(segment)) c(rhs = 0, root = 0) else .Call(C_endr_segment_counts, segment)
   list(time = observed, states = states, extinct = extinct, native_calls = counts)
 }

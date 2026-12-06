@@ -21,6 +21,8 @@ Keep the Julia fixtures, analytic crossings and independent R calculations as ex
 
 ## Kernel selection
 
+The table below covers the existing upstream growth laws. The planned mycorrhizal extension uses the same DLL and callbacks, with a separate stock-access layout and a measured choice of feeding kernel. [Mycorrhizal kernel selection](mycorrhizal-intake.md#consumer-kernels-and-selection)
+
 | Resolved, numerically runnable model | `auto` | Eligible explicit kernels |
 |---|---|---|
 | Bioenergetic feeding with logistic or nutrient growth | `grouped` at every size and density | `grouped`, `sparse` |

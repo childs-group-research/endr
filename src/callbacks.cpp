@@ -12,7 +12,7 @@ struct Segment {
 
     Segment(const Plan& p, SEXP mask, SEXP initial, SEXP limits)
         : plan(p), live(Rcpp::as<Indices>(mask)), thresholds(Rcpp::as<Vec>(limits)),
-          start_gap(p.species), slopes(p.species + p.pools), work(p.species) {
+          start_gap(p.species), slopes(p.states()), work(p) {
         Rcpp::NumericVector y(initial);
         if (static_cast<int>(live.size()) != p.species || y.size() != slopes.size() ||
             (thresholds.size() && thresholds.size() != p.species))

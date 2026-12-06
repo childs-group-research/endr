@@ -1,5 +1,8 @@
 component_children <- c(list(logistic_growth = ordinary_growth_children,
                            nutrient_intake = c("nutrient_nodes", "growth_rate", nutrient_data_ids),
+                           mycorrhizal_intake = c("fungal_hosts", "nutrient_stocks", "root_access", "fungal_access",
+                                                  "growth_rate", nutrient_data_ids, "required_nutrients",
+                                                  myco_rate_ids, "host_selectivity"),
                            bioenergetic_response = ordinary_feeding_children,
                            classic_response = c("body_mass", "efficiency", "hill_exponent",
                                                 "consumers_preferences", "intraspecific_interference",
@@ -7,10 +10,11 @@ component_children <- c(list(logistic_growth = ordinary_growth_children,
                            linear_response = c("consumption_rate", "consumers_preferences", "efficiency")),
                         layer_children)
 
-layer_incompatible_laws <- c("nutrient_intake", "bioenergetic_response", "linear_response")
+layer_incompatible_laws <- c("nutrient_intake", "mycorrhizal_intake", "bioenergetic_response", "linear_response")
 
 component_build_requirements <- function(id) {
   children <- component_children[[id]]
+  if (id == "mycorrhizal_intake") return(c("food_web", "nutrient_nodes", setdiff(children, "host_selectivity")))
   if (id %in% layer_ids) return(c("body_mass", "metabolic_class", children))
   if (id == "linear_response") setdiff(children, "efficiency") else children
 }
@@ -60,7 +64,8 @@ resolve_ecology <- function(spec, properties, records) {
     }
     nutrient_signal <- any(c("nutrient_nodes", nutrient_data_ids) %in% names(recipes))
     preset <- if (warm) "binzer2016" else "miele2019"
-    growth <- if (nutrient_signal) nutrient_intake(growth_rate = preset) else
+    growth <- if (any(myco_ids %in% names(recipes))) mycorrhizal_intake(growth_rate = preset) else
+      if (nutrient_signal) nutrient_intake(growth_rate = preset) else
       logistic_growth(growth_rate = preset, carrying_capacity = if (warm) preset else 1)
     layered <- any(layer_ids %in% names(recipes))
     feeding <- if (warm || layered) classic_response(attack_rate = preset, handling_time = preset) else
@@ -101,8 +106,28 @@ resolve_ecology <- function(spec, properties, records) {
   origins <- records$origins
   producer_indices <- if (!is.null(adjacency)) which(Matrix::rowSums(adjacency) == 0)
   nutrient_names <- properties$nutrients$names
-  validate_declarations(records$entries, labels, list(labels[producer_indices], nutrient_names))
+  myco <- mycorrhizal_membership(recipes, paths, labels, labels[producer_indices])
+  access_actors <- list(root_access = labels[producer_indices], fungal_access = names(myco$hosts))
+  for (id in intersect(names(access_actors), names(recipes))) {
+    dependencies <- c(if (id == "root_access") "food_web" else "fungal_hosts", "nutrient_stocks")
+    missing <- setdiff(dependencies, names(recipes))
+    if (length(missing)) end_abort(sprintf("%s requires %s.", id, paste(missing, collapse = ", ")),
+                                  "end_missing_component", id = id, missing = missing, path = paths[[id]][1L])
+    myco[[id]] <- realise_access(recipes[[id]], access_actors[[id]], names(myco$stocks), paths[[id]][1L])
+  }
+  myco <- myco_parameters(myco, recipes, paths, labels, producer_indices)
+  if (!is.null(myco$root_access) && !is.null(nutrient_names) && is.null(recipes$nutrient_intake)) {
+    routes <- Matrix::summary(myco$root_access)
+    nutrients$nutrient_links <- Matrix::sparseMatrix(i = producer_indices[routes$i], j = routes$j,
+      x = rep(TRUE, nrow(routes)), dims = c(length(labels), length(nutrient_names)),
+      dimnames = list(labels, nutrient_names))
+  }
+  if (length(myco)) properties$mycorrhiza <- structure(myco, class = "end_property_group")
+  class_axis <- if (is.null(myco$stocks) || !is.null(recipes$nutrient_intake)) nutrient_names else myco$classes
+  axes <- list(labels[producer_indices], class_axis, fungal = names(myco$hosts), stock = nutrient_names)
+  validate_declarations(records$entries, labels, axes)
   data_ids <- setdiff(names(recipes), c("species", "food_web", "nutrient_nodes",
+                                        myco_ids,
                                         names(component_children), layer_child_ids))
   traits <- c("body_mass", "metabolic_class")
   for (request in recipes) {
@@ -159,7 +184,17 @@ resolve_ecology <- function(spec, properties, records) {
         end_abort(sprintf("%s requires nutrient nodes.", id), "end_missing_component",
                   id = id, missing = "nutrient_nodes", path = path)
       }
-      parameters[[id]] <- realise_nutrient_parameter(bp, labels, producer_indices, nutrient_names, path)
+      axis <- if (id %in% nutrient_matrix_ids) class_axis else nutrient_names
+      value <- realise_nutrient_parameter(bp, labels, producer_indices, axis, path)
+      if (!is.null(recipes$mycorrhizal_intake) && id == "nutrient_half_saturation" && any(value <= 0)) {
+        end_abort("Mycorrhizal half-saturations must be positive.", id = id, path = path)
+      }
+      if (id == "nutrient_concentration" && !is.null(myco$required) && is.null(recipes$nutrient_intake)) {
+        if (bp$variant == "scalar") value[!myco$required] <- 0
+        if (any(value[!myco$required] != 0)) end_abort("Content must be zero outside required classes.",
+                                                       id = id, path = path)
+      }
+      parameters[[id]] <- value
     } else if (id %in% c("attack_rate", "handling_time")) {
       parameters[[id]] <- realise_classic_coefficient(bp, adjacency, parameters$body_mass, path,
                                                       parameters$metabolic_class, kelvin)
@@ -181,6 +216,10 @@ resolve_ecology <- function(spec, properties, records) {
     response <- laws[law_families[laws] == "functional_response"]
     growth <- laws[law_families[laws] == "producer_growth"]
     plan <- make_biomass_plan(adjacency, parameters, response, growth, nutrient_names)
+    if (growth == "mycorrhizal_intake") {
+      plan$myco <- prepare_mycorrhiza(myco, plan)
+      plan$fungal_labels <- names(myco$hosts)
+    }
     plan$layers <- Filter(function(layer) layer$active, layers)
   }
   records <- list(recipes = recipes, paths = paths, origins = origins,

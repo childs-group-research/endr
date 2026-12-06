@@ -3,27 +3,30 @@
 \name{biomass_matrix}
 \alias{biomass_matrix}
 \alias{nutrient_matrix}
-\title{Extract species biomasses or nutrient abundances}
+\alias{fungal_matrix}
+\title{Extract food-web biomass, environmental stocks or fungal biomass}
 \usage{
 biomass_matrix(x, species = NULL)
 
 nutrient_matrix(x, nutrients = NULL)
+
+fungal_matrix(x, fungi = NULL)
 }
 \arguments{
 \item{x}{A solution from \code{\link[=simulate_model]{simulate_model()}}.}
 
-\item{species, nutrients}{A vector of unique labels or positive whole-number
+\item{species, nutrients, fungi}{A vector of unique labels or positive whole-number
 indices in the desired order, within the corresponding compartment.
 \code{NULL} selects all states in that compartment.}
 }
 \value{
 A double matrix with one row per saved time and one labelled column
-per selected state. Pair the rows with \code{x$time}. An empty selection or a
-model without nutrient states yields a matrix with zero columns for that
-selection or compartment. A single selected state gives a one-column matrix.
+per selected state. Pair the rows with \code{x$time}. An empty selection or
+an empty compartment gives a matrix with zero columns. A single selected
+state gives a one-column matrix.
 }
 \description{
-Extract species biomasses or nutrient abundances
+Extract food-web biomass, environmental stocks or fungal biomass
 }
 \examples{
 web <- food_web(list(grazer = "alga"))

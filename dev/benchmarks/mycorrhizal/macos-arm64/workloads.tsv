@@ -1,0 +1,41 @@
+id	p	f	k	j	density	shared	consumers	diet	law	strength	solve	profile_fraction	heterogeneous
+pair	2	2	2	3	0.3	FALSE	0	few	bio	0	both	NA	FALSE
+pair-grazer	2	2	2	3	0.3	FALSE	1	few	bio	0	both	NA	FALSE
+pair-selective	2	2	2	3	0.3	FALSE	1	few	bio	1	both	NA	FALSE
+small	8	16	2	6	0.2	FALSE	0	few	bio	0	lsodar	NA	FALSE
+small-grazers	8	16	2	6	0.2	FALSE	8	few	bio	0	both	NA	FALSE
+small-shared	8	16	2	6	0.8	TRUE	8	few	bio	0		NA	FALSE
+medium-thin	32	64	4	24	0.06	FALSE	0	few	bio	0	lsodar	NA	FALSE
+medium-half	32	64	4	24	0.45	FALSE	0	few	bio	0		NA	FALSE
+medium-full	32	64	4	24	1	FALSE	0	few	bio	0		NA	FALSE
+medium-selective	32	64	4	24	0.06	FALSE	32	few	bio	0.65	both	NA	FALSE
+medium-classic	32	64	4	24	0.06	FALSE	32	few	classic	0	both	NA	FALSE
+medium-linear	32	64	4	24	0.06	FALSE	32	few	linear	0	both	NA	FALSE
+large-thin	256	512	4	32	0.025	FALSE	0	few	bio	0	lsodar	NA	FALSE
+large-few-forms	256	512	2	4	0.25	FALSE	0	few	bio	0		NA	FALSE
+large-quarter	256	512	4	32	0.2	FALSE	0	few	bio	0		NA	FALSE
+large-half	256	512	4	32	0.5	FALSE	0	few	bio	0		NA	FALSE
+large-full	256	512	4	32	1	FALSE	0	few	bio	0	lsodar	NA	FALSE
+large-shared-thin	256	512	4	32	0.025	TRUE	0	few	bio	0	lsodar	NA	FALSE
+large-shared-full	256	512	4	32	1	TRUE	0	few	bio	0	lsodar	NA	FALSE
+large-grazers	256	512	4	32	0.025	FALSE	256	few	bio	0	lsodar	NA	FALSE
+large-diets	256	512	4	32	0.025	FALSE	256	many	bio	0	lsodar	NA	FALSE
+large-shared-diets	256	512	4	32	1	TRUE	256	many	bio	0	lsodar	NA	FALSE
+large-selective	256	512	4	32	0.025	FALSE	256	few	bio	0.65	lsodar	NA	FALSE
+large-strict	256	512	4	32	0.025	FALSE	0	few	bio	1		NA	FALSE
+large-classic	256	512	4	32	0.025	FALSE	256	many	classic	0	lsodar	NA	FALSE
+large-linear	256	512	4	32	0.025	FALSE	256	many	linear	0	lsodar	NA	FALSE
+wide-thin	512	1024	8	128	0.01	FALSE	0	few	bio	0		NA	FALSE
+wide-quarter	512	1024	8	128	0.2	FALSE	0	few	bio	0		NA	FALSE
+wide-full	512	1024	8	128	1	FALSE	0	few	bio	0		NA	FALSE
+wide-shared	512	1024	8	128	1	TRUE	0	few	bio	0		NA	FALSE
+fungus-free	2	0	2	2	1	FALSE	1	few	bio	0	both	NA	FALSE
+four-hosts	4	4	2	6	0.2	FALSE	4	few	bio	0		NA	FALSE
+large-mid-low	256	512	4	32	0.075	FALSE	0	few	bio	0		NA	FALSE
+large-mid-high	256	512	4	32	0.14	FALSE	0	few	bio	0		NA	FALSE
+wide-mid-low	512	1024	8	128	0.085	FALSE	0	few	bio	0		NA	FALSE
+wide-mid-high	512	1024	8	128	0.145	FALSE	0	few	bio	0		NA	FALSE
+large-repeated-quarter	256	512	4	32	1	TRUE	0	few	bio	0		0.25	FALSE
+large-repeated-half	256	512	4	32	1	TRUE	0	few	bio	0		0.5	FALSE
+large-heterogeneous	256	512	4	32	0.025	FALSE	256	many	bio	0	lsodar	NA	TRUE
+radau-grazers	64	128	4	16	0.1	FALSE	64	few	bio	0	both	NA	FALSE

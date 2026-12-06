@@ -5,7 +5,8 @@
 #'   no updates.
 #' @param update A function called as `update(time, state, model)`. Its
 #'   `state` argument is a list containing named numeric vectors `species`
-#'   and `nutrients` in model order. Return the same two fields, with one
+#'   and `nutrients` in model order, plus `fungi` in communities with fungal
+#'   states. Return the same fields, with one
 #'   finite nonnegative value for every label. Use `numeric(0)` for an empty
 #'   compartment. A species that is already extinct must stay at zero.
 #' @return A scheduled event for the `events` list in [simulate_model()].
@@ -50,14 +51,15 @@ prepare_state_events <- function(events, times) {
 
 apply_state_event <- function(event, time, state, model) {
   plan <- model[["plan"]]
-  sp <- seq_along(plan$labels)
-  compartments <- list(species = state[sp], nutrients = state[length(sp) + seq_along(plan$nutrient_labels)])
+  columns <- state_columns(plan)
+  if (!length(columns$fungi)) columns$fungi <- NULL
+  compartments <- lapply(columns, function(i) state[i])
   updated <- tryCatch(event$update(time, compartments, model), error = function(e) {
     end_abort(sprintf("State update at time %s failed: %s", time, conditionMessage(e)), time = time)
   })
   if (!is.list(updated) || is.object(updated) || !is.null(dim(updated)) ||
-      length(updated) != 2L || !setequal(names(updated), names(compartments))) {
-    end_abort("Return a list with the species and nutrients fields.", time = time)
+      length(updated) != length(compartments) || !setequal(names(updated), names(compartments))) {
+    end_abort(sprintf("Return the state fields %s.", paste(names(compartments), collapse = ", ")), time = time)
   }
   for (field in names(compartments)) {
     x <- updated[[field]]
@@ -69,5 +71,5 @@ apply_state_event <- function(event, time, state, model) {
     }
     compartments[[field]] <- stats::setNames(as.double(x[labels]), labels)
   }
-  c(compartments$species, compartments$nutrients)
+  do.call(c, unname(compartments))
 }

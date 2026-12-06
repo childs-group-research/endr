@@ -1,5 +1,7 @@
 # Compiled backend timings
 
+The mycorrhizal investigation compares stock-access layouts and feeding costs using a developer probe of the proposed growth law. It includes paired measurements, solver checks and a separate diet sweep. [Mycorrhizal backend investigation](mycorrhizal/README.md)
+
 The study compares complete calls to `simulate_model()` from a fixed specification and from an already prepared model. It times automatic selection, each eligible native kernel and the pre-refactor R implementation at `6eeb68a`. The reference runs in its own R process. The timer starts inside that process, after the input has arrived. Final-topology reporting runs for every candidate with its console output suppressed.
 
 ## Results on 5 December 2026
