@@ -17,7 +17,7 @@ A model awaiting simulation readiness has an \code{NA} effective backend.
 Solutions also report their deSolve callback adapter.
 }
 \description{
-Automatic selection uses grouped feeding for bioenergetic responses.
+Automatic selection uses grouped feeding for ordinary bioenergetic models.
 For logistic growth with fixed linear feeding it uses dense storage when the
 original model has at least 128 species and at least 20 percent of the signed
 interaction matrix is occupied. Other built-in combinations use sparse
@@ -36,8 +36,14 @@ kernel. \code{access_layout} identifies packed routes, exact shared profiles, or
 sparse or dense class matrices. \code{access_occupancy} gives the fraction of
 positive actor-stock coefficients and \code{access_fallback} reports an
 infeasible dense allocation. \code{feeding_stage} is \code{"empty"} for a web
-without feeding links. Automatic feeding uses sparse products on broad
-heterogeneous diets and grouped feeding on short or uniform bioenergetic diets.
+without feeding links. Automatic selection packs routes when the combined
+count of plants and fungi is at most eight and there are at most six stocks.
+From 32 actors, it shares profiles when at
+most one eighth of the rows are distinct. Other communities use dense
+blocks at 19 percent access occupancy or higher and sparse blocks below.
+Bioenergetic feeding switches to sparse products at a mean of 16 prey per
+consumer or more when at least a quarter of consumers vary in preference
+across prey or a quarter of prey vary in efficiency across consumers.
 }
 \examples{
 spec <- default_model(food_web(list(grazer = "alga")))

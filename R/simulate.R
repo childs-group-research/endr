@@ -1,7 +1,8 @@
 #' Integrate a model on an observation grid
 #'
-#' Solve the species biomass equations and, for nutrient-limited growth,
-#' the nutrient abundance equations at the requested times. Both LSODAR and
+#' Solve the biomass equations for food-web species, the environmental stock
+#' equations for nutrient-limited growth and, where present, the equations
+#' for fungal partners. Both LSODAR and
 #' RADAU locate downward crossings of species extinction thresholds between
 #' observations.
 #'
@@ -10,8 +11,9 @@
 #'   to repeat, one value per species in model order, or a fully named vector.
 #' @param times At least two strictly increasing finite observation times.
 #' @param ... Reserved. Solver settings must be supplied through `solver`.
-#' @param nutrients Initial nutrient abundances for [nutrient_intake()]. Supply
-#'   an unnamed scalar to repeat, one value per nutrient in model order, or a
+#' @param nutrients Initial abundances for the pools in [nutrient_intake()] or
+#'   the stocks in [mycorrhizal_intake()]. Supply an unnamed scalar to repeat,
+#'   one value per pool or stock in model order, or a
 #'   fully named vector. All values must be finite and nonnegative. Models
 #'   with logistic growth use `NULL` even if nutrient nodes were declared.
 #' @param fungi Initial fungal biomasses for [mycorrhizal_intake()]. Supply an
@@ -20,7 +22,7 @@
 #' @param extinction Controls from [extinction_control()]. Use `NULL` to
 #'   disable threshold detection. Species initially at zero stay extinct.
 #' @param steady_state Optional [steady_state_control()] for early stopping.
-#'   After the initial time, test species and nutrient rates on the observation
+#'   After the initial time, test the rates of all integrated states on the observation
 #'   grid. The default `NULL` integrates to the final requested time.
 #' @param events A list of [state_event()] updates. At a shared time, the
 #'   solver applies continuous extinctions first and updates in list order.
@@ -35,7 +37,8 @@
 #'   Status is `"steady_state"` when the stopping criterion is met, including
 #'   at the final observation, and `"completed"` for other successful runs.
 #'   Use [state_index()] to see the integrated state order and [biomass_matrix()]
-#'   or [nutrient_matrix()] to extract observations by compartment. Read
+#'   for food-web species, [nutrient_matrix()] for stocks and [fungal_matrix()]
+#'   for fungal partners. Read
 #'   removal times and causes with [extinctions()].
 #' @examples
 #' web <- food_web(data.frame(consumer = "grazer", resource = "alga"))

@@ -2,7 +2,9 @@
 #'
 #' A bare food web acquires logistic producer growth, bioenergetic feeding,
 #' metabolism and zero background mortality. Values are resolved at build time.
-#' Nutrient inputs select nutrient-limited growth. A [temperature()] declaration
+#' Nutrient inputs select nutrient-limited growth. When the growth law is
+#' inferred, a mycorrhizal-specific child such as [fungal_hosts()] or
+#' [nutrient_stocks()] selects [mycorrhizal_intake()]. A [temperature()] declaration
 #' selects classic feeding and the Binzer rates for automatically supplied
 #' growth, carrying capacity (for logistic growth), metabolism, attack and
 #' handling. Explicit component recipes retain their supplied values.

@@ -1,6 +1,6 @@
 # Mycorrhizal nutrient intake
 
-`mycorrhizal_intake()` is a proposed producer-growth recipe for `endr`. It extends explicit nutrient limitation to plants and their host-specific fungi in a shared environment. The user declares who lives with whom, which stocks contain the same element, and which organisms can draw on each stock. A fungal withdrawal goes directly to its sole host. Two phosphorus stocks therefore satisfy one P requirement while retaining separate abundances, supplies and depletion rates. [Model equations](../guide/mycorrhizal-community-model.qmd) · [Implementation plan](../porting/mycorrhizal-intake.md)
+`mycorrhizal_intake()` is a producer-growth recipe for `endr`. It extends explicit nutrient limitation to plants and their host-specific fungi in a shared environment. The user declares who lives with whom, which stocks contain the same element, and which organisms can draw on each stock. A fungal withdrawal goes directly to its sole host. Two phosphorus stocks therefore satisfy one P requirement while retaining separate abundances, supplies and depletion rates. [Model equations](../guide/mycorrhizal-community-model.qmd) · [Implementation plan](../porting/mycorrhizal-intake.md)
 
 ## The four mappings
 
@@ -30,7 +30,7 @@ Access values are finite and nonnegative. They are coefficients, so their row su
 
 ## Worked example
 
-Clover and ryegrass grow in soil containing nitrate, labile P and bound P. Both take up nitrate and labile P directly. Clover hosts `f1` and `f2`. Both fungi can reach bound P, and `f2` can also reach labile P. Ryegrass competes with clover for the shared labile stock and has no fungal route to bound P. The following calls specify the proposed API.
+Clover and ryegrass grow in soil containing nitrate, labile P and bound P. Both take up nitrate and labile P directly. Clover hosts `f1` and `f2`. Both fungi can reach bound P, and `f2` can also reach labile P. Ryegrass competes with clover for the shared labile stock and has no fungal route to bound P. The installed example specifies this community in both forms. [Runnable example](../../inst/examples/mycorrhizal-community.R)
 
 ### Using named profiles
 
@@ -106,7 +106,7 @@ for (field in c("hosts", "stocks", "root_access", "fungal_access")) {
 
 ## Recipe composition
 
-An ordinary call returns an `end_blueprint`. A leading specification in a pipe gives back an updated `end_spec`. The proposed constructor accepts the following fields.
+An ordinary call returns an `end_blueprint`. A leading specification in a pipe gives back an updated `end_spec`. The constructor accepts the following fields.
 
 ```text
 mycorrhizal_intake(hosts = NULL, stocks = NULL, root_access = NULL,
@@ -137,7 +137,7 @@ piped <- default_model(web) |>
 
 ## Parameters and payment
 
-The following field names and defaults are proposed for implementation. They let the four-mapping example run with the package's explicit-nutrient defaults and an illustrative, scaled plant–fungus parameter set. Rates and initial states can be supplied separately for a particular community.
+These parameter defaults let the four-mapping example run with the package's explicit-nutrient defaults and an illustrative, scaled plant–fungus parameter set. Rates and initial states can be supplied separately for a particular community.
 
 | Field | Coordinates | Default and meaning |
 |---|---|---|
@@ -168,7 +168,7 @@ The same child can be embedded as `selectivity = host_selectivity(strength, min_
 
 ## Simulation and inspection
 
-The proposed simulation interface keeps plant and consumer biomasses in `initial` and takes `nutrients` by **stock** and `fungi` by fungus. Each occupied compartment requires finite nonnegative initial values. Use an unnamed scalar to repeat, a complete positional vector or a fully named vector. With no fungi, omit `fungi`. This makes inoculation a change of initial state on the same recipe.
+The simulation interface keeps plant and consumer biomasses in `initial` and takes `nutrients` by **stock** and `fungi` by fungus. Each occupied compartment requires finite nonnegative initial values. Use an unnamed scalar to repeat, a complete positional vector or a fully named vector. With no fungi, omit `fungi`. This makes inoculation a change of initial state on the same recipe.
 
 ```r
 run_community <- function(model) {
@@ -185,8 +185,8 @@ nutrient_matrix(profile_run, c("labile_P", "bound_P"))
 fungal_matrix(profile_run, "f1")
 ```
 
-The proposed state order is food-web species, environmental stocks, then fungi. `state_index()` reports compartments `species`, `nutrients` and `fungi`. `biomass_matrix()` and the existing food-web community measures retain their species scope. `nutrient_matrix()` returns stocks, `fungal_matrix()` returns fungi, and `as.data.frame()` includes every integrated state. Direct root links in the producer–nutrient topology correspond to positive root access. Use `mycorrhiza.hosts` and `mycorrhiza.fungal_access` for fungal routes.
+The state order is food-web species, environmental stocks, then fungi. `state_index()` reports compartments `species`, `nutrients` and `fungi`. `biomass_matrix()` and the existing food-web community measures retain their species scope. `nutrient_matrix()` returns stocks, `fungal_matrix()` returns fungi, and `as.data.frame()` includes every integrated state. Direct root links in the producer–nutrient topology correspond to positive root access. Use `mycorrhiza.hosts` and `mycorrhiza.fungal_access` for fungal routes.
 
-Both payment variants have a planned single-threaded native deSolve backend. `backend = "auto"` chooses a stock-access layout and a feeding kernel from the realised community. `"sparse"` can force sparse feeding, and `"grouped"` can force grouped bioenergetic feeding. `backend_info()` reports the access layout separately. The existing `"dense"` selector applies to signed logistic–linear models. The independent R equations provide the numerical reference. [Measured trade-offs](../benchmarks/mycorrhizal/README.md) · [Selector contract](../porting/mycorrhizal-intake.md#consumer-kernels-and-selection)
+Both payment variants use the single-threaded native deSolve backend. `backend = "auto"` chooses a stock-access layout and a feeding kernel from the realised community. `"sparse"` can force sparse feeding, and `"grouped"` can force grouped bioenergetic feeding. `backend_info()` reports the access layout separately. The existing `"dense"` selector applies to signed logistic–linear models. The independent R equations provide the numerical reference. [Measured trade-offs](../benchmarks/mycorrhizal/README.md) · [Selector contract](../porting/mycorrhizal-intake.md#consumer-kernels-and-selection)
 
 Species extinction controls apply to food-web species. A fungus with zero biomass has zero demand and can be inoculated by a scheduled state update. When its host disappears, payment stops and existing fungal biomass decays at its own loss rate. A state event on a community with fungi receives and returns an additional named `fungi` vector. A depleted stock can refill from its supply, and steady-state checks cover every integrated state. [Solver and compatibility checks](../porting/mycorrhizal-intake.md#simulation-and-compatibility)

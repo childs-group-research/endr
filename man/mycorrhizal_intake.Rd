@@ -49,5 +49,5 @@ law <- mycorrhizal_intake(c(f = "clover"), c(labile = "P", bound = "P"),
 build_model(default_model(food_web(list(clover = character())), law))$mycorrhiza$classes
 }
 \seealso{
-\code{\link[=fungal_hosts]{fungal_hosts()}}, \code{\link[=root_access]{root_access()}}, \code{\link[=nutrient_intake]{nutrient_intake()}}
+\code{\link[=fungal_hosts]{fungal_hosts()}}, \code{\link[=root_access]{root_access()}}, \code{\link[=host_selectivity]{host_selectivity()}}, \code{\link[=nutrient_intake]{nutrient_intake()}}
 }

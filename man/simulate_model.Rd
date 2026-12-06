@@ -29,8 +29,9 @@ to repeat, one value per species in model order, or a fully named vector.}
 
 \item{...}{Reserved. Solver settings must be supplied through \code{solver}.}
 
-\item{nutrients}{Initial nutrient abundances for \code{\link[=nutrient_intake]{nutrient_intake()}}. Supply
-an unnamed scalar to repeat, one value per nutrient in model order, or a
+\item{nutrients}{Initial abundances for the pools in \code{\link[=nutrient_intake]{nutrient_intake()}} or
+the stocks in \code{\link[=mycorrhizal_intake]{mycorrhizal_intake()}}. Supply an unnamed scalar to repeat,
+one value per pool or stock in model order, or a
 fully named vector. All values must be finite and nonnegative. Models
 with logistic growth use \code{NULL} even if nutrient nodes were declared.}
 
@@ -43,7 +44,7 @@ unnamed scalar or a complete positional or named vector when fungi are present.}
 disable threshold detection. Species initially at zero stay extinct.}
 
 \item{steady_state}{Optional \code{\link[=steady_state_control]{steady_state_control()}} for early stopping.
-After the initial time, test species and nutrient rates on the observation
+After the initial time, test the rates of all integrated states on the observation
 grid. The default \code{NULL} integrates to the final requested time.}
 
 \item{events}{A list of \code{\link[=state_event]{state_event()}} updates. At a shared time, the
@@ -63,12 +64,14 @@ An \code{end_solution} with saved \code{time}, \code{status} and \code{solver}.
 Status is \code{"steady_state"} when the stopping criterion is met, including
 at the final observation, and \code{"completed"} for other successful runs.
 Use \code{\link[=state_index]{state_index()}} to see the integrated state order and \code{\link[=biomass_matrix]{biomass_matrix()}}
-or \code{\link[=nutrient_matrix]{nutrient_matrix()}} to extract observations by compartment. Read
+for food-web species, \code{\link[=nutrient_matrix]{nutrient_matrix()}} for stocks and \code{\link[=fungal_matrix]{fungal_matrix()}}
+for fungal partners. Read
 removal times and causes with \code{\link[=extinctions]{extinctions()}}.
 }
 \description{
-Solve the species biomass equations and, for nutrient-limited growth,
-the nutrient abundance equations at the requested times. Both LSODAR and
+Solve the biomass equations for food-web species, the environmental stock
+equations for nutrient-limited growth and, where present, the equations
+for fungal partners. Both LSODAR and
 RADAU locate downward crossings of species extinction thresholds between
 observations.
 }

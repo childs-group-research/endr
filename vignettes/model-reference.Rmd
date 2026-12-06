@@ -19,17 +19,17 @@ and the required rates. `model_spec()` lets you supply the laws yourself.
 The table assumes you have supplied the required parameters. The two
 temperature columns describe a web with a temperature component and **no
 full interaction layers**. The last column applies with or without temperature.
-For a side-by-side time series of the same alga and grazer under every
-pairing, see [Put the grazer back](producer-growth.html#put-the-grazer-back).
+For a side-by-side time series of an alga and grazer with logistic or
+ordinary nutrient growth, see [Put the grazer back](producer-growth.html#put-the-grazer-back).
 
 | Producer growth | Feeding | No temperature or layers | Temperature in `model_spec()` | Temperature in `default_model()` | Full non-trophic layers |
 |---|---|---|---|---|---|
 | Logistic | Bioenergetic | Yes | Yes | Rejected | Rejected |
 | Logistic | Classic | Yes | Yes | Yes | Any subset |
 | Logistic | Linear | Yes | Yes | Rejected | Rejected |
-| Nutrient intake | Bioenergetic | Yes | Yes | Rejected | Rejected |
-| Nutrient intake | Classic | Yes | Yes | Yes | Rejected |
-| Nutrient intake | Linear | Yes | Yes | Rejected | Rejected |
+| Ordinary or mycorrhizal nutrient intake | Bioenergetic | Yes | Yes | Rejected | Rejected |
+| Ordinary or mycorrhizal nutrient intake | Classic | Yes | Yes | Yes | Rejected |
+| Ordinary or mycorrhizal nutrient intake | Linear | Yes | Yes | Rejected | Rejected |
 
 * A manual specification can use a measured temperature in separately
 chosen thermal rates with any of the three feeding responses. Merely
@@ -47,8 +47,9 @@ Any of the 15 nonempty subsets of the four layers can be used with logistic
 growth and classic feeding. These are the combinations implemented in
 `endr`. A topology or intensity supplied by itself can be inspected;
 the full layer activates its effect. [Interactions beyond feeding](interaction-layers.html)
-* Under the same default policy, nutrient data select nutrient growth when
-growth is inferred. Combining that signal with a full layer asks for an
+* Under the same default policy, a fungal or stock-mapping component selects
+mycorrhizal intake when growth is inferred. Ordinary nutrient data alone
+select ordinary nutrient intake. Combining either signal with a full layer asks for an
 incompatible growth law and the build raises an error. Explicit
 logistic growth can coexist with structural nutrient nodes. To determine
 which compartments the solver actually integrates, inspect `state_index()`.
@@ -81,13 +82,17 @@ A named vector or labelled matrix is aligned by name. Unlabelled data use
 the order appropriate to the component. For a feeding matrix the axes are
 consumer and resource. For a layer they are actor and recipient. A
 nutrient coefficient matrix has a row for **each producer** in model order
-and a column for each nutrient. Use both sets of labels when storing matrices
+and a column for each nutrient class. Under mycorrhizal intake, root and
+fungal access use stock columns, while content, half-saturations and
+requirements use class columns. Use both sets of labels when storing matrices
 for reuse. [Building a food web from ecological data](food-web-data.html)
 
 A solution saves a row per requested observation up to its stopping time.
 `biomass_matrix()` has one column per original species, including those
 since removed. `nutrient_matrix()` has one column per **dynamic** nutrient
-pool. `state_index()` orders species first. `as.data.frame()` includes
+pool or stock. `fungal_matrix()` has one column per fungal partner.
+`state_index()` orders food-web species first, then environmental stocks
+and finally fungi. `as.data.frame()` includes
 `time`, `compartment`, `name`, and `value` for long-format analysis.
 [Reading community change](community-change.html)
 
@@ -96,7 +101,10 @@ Use `backend_info(model)` to see the model's default derivative backend and
 inherits the built model's selection. Passing `backend = "auto"` selects again
 using its realised coefficients. If a signed logistic-linear coefficient exceeds
 the range of a double, automatic selection explains the switch to R in a console
-message.
+message. For mycorrhizal growth the diagnostic also gives `access_layout`
+and `access_occupancy`. Small communities use packed routes. Larger ones
+can share identical profiles or use sparse or dense matrices of stock
+coefficients. The feeding kernel can be set independently. [Worked soil community](producer-growth.html#when-fungi-give-plants-access-to-bound-phosphorus)
 
 ## Frequently used defaults
 
@@ -106,6 +114,7 @@ message.
 | Traits and temperature | Where its presets need traits, `default_model()` supplies $Z=10$ and invertebrate consumers. A bare food web has no temperature component. Adding `temperature()` supplies 293.15 K and selects the thermal assembly policy. [Body size and temperature](traits-temperature.html) |
 | Bioenergetic and classic feeding | Hill exponent 2, equal preferences across each consumer's resources, zero intraspecific interference. Miele efficiencies are 0.45 on producer prey and 0.85 on consumer prey. Bioenergetic half-saturation is 0.5. The [opening example](alga-grazer.html) sets its own values. |
 | Nutrient intake | Fallback of one pool per producer. Turnover 0.25, supply 4, concentration 0.5 and half-saturation 0.15. All producers use the shared pools. [Nutrient limitation](producer-growth.html) |
+| Mycorrhizal intake | Each producer requires every declared class. Stock turnover and supply default to 0.25 and 4. Content and half-saturation default to 0.5 and 0.15 per producer and class. The host pays up to 0.05 per unit host biomass per unit time. Fungal potential growth, loss and yield default to 2, 1 and 0.4. |
 | Random webs and layers | Trophic connectance counts links relative to $S^2$. By default, `food_web()` rejects disconnected random draws. `cascade_model()` and `niche_model()` each return a single draw that may be disconnected. Layer connectance is relative to eligible links. Competition and interference draws default to symmetric. [When the food web is uncertain](uncertain-webs.html) |
 | Simulation | `lsodar` via deSolve, relative tolerance $10^{-8}$, absolute tolerance $10^{-14}$. Species extinction threshold $10^{-12}$ in biomass units. No scheduled events or early steady-state stop by default. [Disturbance, extinction, and recovery](disturbance-extinction.html) |
 | Community measures | Analysis cutoff zero. Richness, persistence and effective Shannon diversity use species strictly above the specified cutoff. Total biomass sums all species. Nutrient columns are handled separately. [Reading community change](community-change.html) |
@@ -122,10 +131,12 @@ use its R help, for example `help("refuge_layer", package = "endr")`.
 | [Choose how resources become consumer biomass](consumer-feeding.html) | `bioenergetic_response()`, `classic_response()`, `linear_response()`, `consumers_preferences()`, `efficiency()`, `maximum_consumption()`, `half_saturation_density()`, `hill_exponent()`, `intraspecific_interference()`, `attack_rate()`, `handling_time()`, `consumption_rate()` |
 | [Set producer growth and crowding](producer-growth.html) | `logistic_growth()`, `growth_rate()`, `carrying_capacity()`, `producers_competition()` |
 | [Add nutrient pools and uptake](producer-growth.html) | `nutrient_intake()`, `nutrient_nodes()`, `nutrient_turnover()`, `nutrient_supply()`, `nutrient_concentration()`, `nutrient_half_saturation()` |
+| [Define plants, fungal partners and soil stocks](producer-growth.html#when-fungi-give-plants-access-to-bound-phosphorus) | `mycorrhizal_intake()`, `fungal_hosts()`, `nutrient_stocks()`, `root_access()`, `fungal_access()`, `required_nutrients()` |
+| [Set fungal growth, host payments and selectivity](producer-growth.html#reward-the-partner-that-relieves-limitation) | `host_supply()`, `fungal_growth()`, `fungal_loss()`, `fungal_yield()`, `host_selectivity()` |
 | [Calculate rates from traits and temperature](traits-temperature.html) | `body_mass()`, `metabolic_class()`, `metabolism()`, `mortality()`, `allometry()`, `temperature()` |
 | [Declare or inspect other interactions](interaction-layers.html) | `competition_layer()`, `facilitation_layer()`, `refuge_layer()`, `interference_layer()`, `nontrophic_layers()`, `layer_topology()`, `layer_intensity()`, `layer_functional_form()`, `potential_links()`, `layer_links()` |
 | [Run a model through disturbances](disturbance-extinction.html) | `simulate_model()`, `backend_info()`, `solver_control()`, `extinction_control()`, `steady_state_control()`, `state_event()`, `extinctions()` |
-| [Read trajectories and measure the community](community-change.html) | `state_index()`, `biomass_matrix()`, `nutrient_matrix()`, `richness()`, `persistence()`, `total_biomass()`, `shannon_diversity()`. Use `print()`, `plot()`, and `as.data.frame()` on a solution. |
+| [Read trajectories and measure the community](community-change.html) | `state_index()`, `biomass_matrix()`, `nutrient_matrix()`, `fungal_matrix()`, `richness()`, `persistence()`, `total_biomass()`, `shannon_diversity()`. Use `print()`, `plot()`, and `as.data.frame()` on a solution. |
 | [Inspect surviving connections](community-change.html) | `get_topology()`, `live_nodes()`, `n_live()`, `adjacency_matrix()`, `disconnected_components()`, `isolated_producers()`, `starving_consumers()`, `remove_species()` |
 | [Draw a web and reuse it](uncertain-webs.html) | `cascade_model()`, `niche_model()`, `model_recipe()` |
 | [Track species and feeding links in a 50-species web](large-food-web.html) | `food_web()`, `live_nodes()`, `total_biomass()`, `persistence()`, `extinctions()`, `food_web_matrix()` |

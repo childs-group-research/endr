@@ -15,7 +15,7 @@
 #'   for each rate. Yield lies in (0, 1]. All constructors accept a leading
 #'   specification in a pipe.
 #' @return A blueprint or an extended specification.
-#' @seealso [fungal_hosts()], [root_access()], [nutrient_intake()]
+#' @seealso [fungal_hosts()], [root_access()], [host_selectivity()], [nutrient_intake()]
 #' @examples
 #' law <- mycorrhizal_intake(c(f = "clover"), c(labile = "P", bound = "P"),
 #'                          c(labile = 1), c(bound = 1))

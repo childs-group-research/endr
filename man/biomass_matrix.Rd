@@ -4,7 +4,7 @@
 \alias{biomass_matrix}
 \alias{nutrient_matrix}
 \alias{fungal_matrix}
-\title{Extract species biomasses or nutrient abundances}
+\title{Extract food-web biomass, environmental stocks or fungal biomass}
 \usage{
 biomass_matrix(x, species = NULL)
 
@@ -21,12 +21,12 @@ indices in the desired order, within the corresponding compartment.
 }
 \value{
 A double matrix with one row per saved time and one labelled column
-per selected state. Pair the rows with \code{x$time}. An empty selection or a
-model without nutrient states yields a matrix with zero columns for that
-selection or compartment. A single selected state gives a one-column matrix.
+per selected state. Pair the rows with \code{x$time}. An empty selection or
+an empty compartment gives a matrix with zero columns. A single selected
+state gives a one-column matrix.
 }
 \description{
-Extract species biomasses or nutrient abundances
+Extract food-web biomass, environmental stocks or fungal biomass
 }
 \examples{
 web <- food_web(list(grazer = "alga"))

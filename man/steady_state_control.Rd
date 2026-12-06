@@ -21,7 +21,7 @@ A qualifying run ends at the observation that completes the count and
 reports status \code{"steady_state"}.
 }
 \description{
-The simulation checks species and nutrient derivatives at each requested
+The simulation checks food-web species, nutrient and fungal derivatives at each requested
 observation after the initial time. Every state must satisfy
 \code{abs(rate) <= atol + rtol * abs(state)}. An extinction or intervention
 resets the count. Counting can begin at the observation of the last
