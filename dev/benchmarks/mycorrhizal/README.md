@@ -60,11 +60,52 @@ Median elapsed times in milliseconds pool the 15 observations per cell. The last
 | 128 plants, 256 fungi, 64 consumers with 64 prey each | 11.88 | 1.13 | 92.93 |
 | Inoculation and host extinction with LSODAR | 6.36 | 0.94 | 28.79 |
 
-For distinct dense profiles, the three paired 95% intervals for automatic dense time divided by forced sparse time were 0.45–0.53, 0.47–0.48 and 0.46–0.48 on reuse. Six shared profiles occupied 5,024 bytes of coefficient and index storage at the first seed, compared with 98,960 bytes for dense blocks. The paired reuse intervals for broad heterogeneous diets include equality on all three seeds. The automatic rules use the small packed layout through eight actors and six stocks, shared profiles when at least 32 actors have at most one distinct row per eight actors, and dense blocks at 19% occupancy among remaining cases. Bioenergetic feeding switches to sparse for at least 16 prey per consumer on average when at least a quarter of consumer rows vary in preference or a quarter of prey vary in assimilation efficiency. These cutoffs await installed Windows and Linux measurements. [Per-seed paired intervals](macos-arm64/package/comparisons.tsv.gz)
+For distinct dense profiles, the three paired 95% intervals for automatic dense time divided by forced sparse time were 0.45–0.53, 0.47–0.48 and 0.46–0.48 on reuse. Six shared profiles occupied 5,024 bytes of coefficient and index storage at the first seed, compared with 98,960 bytes for dense blocks. The paired reuse intervals for broad heterogeneous diets include equality on all three seeds. The automatic rules use the small packed layout through eight actors and six stocks, shared profiles when at least 32 actors have at most one distinct row per eight actors, and dense blocks at 19% occupancy among remaining cases. Bioenergetic feeding switches to sparse for at least 16 prey per consumer on average when at least a quarter of consumer rows vary in preference or a quarter of prey vary in assimilation efficiency. The hosted release study below repeats the key workloads on Windows, Ubuntu and macOS. [Per-seed paired intervals](macos-arm64/package/comparisons.tsv.gz)
 
 At the first seed the inoculation case required three solver segments, 104 RHS calls and 54 root calls. The selective broad-diet case used 34,304 bytes of symbiosis scratch per segment. The profiling table also gives owned native plan bytes, native preparation, R build time, segment time, driver time and the remaining public-call overhead. [Stage timings and storage](macos-arm64/package/profiles.tsv.gz)
 
 Run `Rscript --vanilla dev/benchmarks/mycorrhizal/package.R OUTPUT` with the checkout's package installed on the library path. Add `hosted` after the output directory for the release-platform subset or `smoke` for a short driver check. The shorter smoke run uses two blocks and one seed.
+
+## Hosted release checks on 6 December 2026
+
+The installed package passed the full test suite on Windows, Ubuntu and
+macOS with release R 4.6.2, and on Ubuntu with R 4.5.3 and R-devel.
+Each job reported 23,520 passing expectations, zero skips and `Status: OK`.
+The suite compares the native baseline and selective grazer communities with
+the R driver and observes a host extinction using the LSODAR and RADAU
+root callbacks. The first Windows package check passed, then the separate
+benchmark launcher exited with code 139. Invoking the benchmark directly as
+an R script completed all five jobs on the following run. [First run](https://github.com/childs-group-research/endr/actions/runs/47662758768) · [Verified run](https://github.com/childs-group-research/endr/actions/runs/47663900869) · [Check records](hosted/checks.tsv) · [Release environments](hosted/environments.txt)
+
+Each release platform ran the same five workloads and three seeds, giving
+1,110 timed public simulations and 222 numerical comparisons per platform.
+The largest saved-state discrepancy was 0.000037 of its allowed error,
+and the largest removal-time difference was below `5.7e-13` model time units.
+The inoculation case at seed 17011 took three LSODAR segments and 104 native
+RHS calls on all three platforms. [Numerical comparisons](hosted/accuracy.tsv.gz) · [Calls, stage timings and owned bytes](hosted/profiles.tsv.gz)
+
+Median full-call times are in milliseconds. Each pair gives the first call
+from a specification followed by reuse of a built model. Each median covers
+the same three seeds and five paired blocks per seed.
+
+| Workload | Windows | Ubuntu | macOS |
+|---|---:|---:|---:|
+| Small selective community | 12.09 / 0.94 | 8.04 / 0.63 | 11.30 / 0.74 |
+| Access near the sparse–dense crossover | 14.34 / 1.65 | 12.48 / 1.48 | 13.09 / 1.34 |
+| Six shared profiles | 14.98 / 2.38 | 13.48 / 1.80 | 14.54 / 2.25 |
+| 64 prey per consumer, heterogeneous diets | 21.58 / 1.97 | 19.89 / 2.00 | 23.26 / 1.65 |
+| Inoculation and host loss | 13.88 / 1.92 | 9.57 / 1.32 | 9.66 / 1.32 |
+
+The six shared profiles used 5,024 bytes of coefficient and index storage on
+each platform. Dense blocks for the same profiles used 98,960 bytes.
+The controlled allocation failure selected sparse access for both entry
+paths on every platform and seed. Near the occupancy crossover, sparse and
+dense full-call times were close. We retained the local 19% cutoff, the
+exact-profile sharing rule and independent feeding choice described above.
+Automatic evaluation had a lower paired geometric mean than the R reference
+for every seed and entry path. The per-seed 95% intervals leave the 5%
+margin against the fastest native alternative unresolved across the tested
+workloads. [Raw paired timings](hosted/timings.tsv.gz) · [Per-seed intervals](hosted/comparisons.tsv.gz)
 
 ## Measurement and reproduction
 
@@ -72,8 +113,8 @@ The primary study has 40 workloads and the feeding sweep adds 20, each with seed
 
 - The probe compiles in a temporary directory using the checkout's C++17, RcppEigen and existing `feeding_flux()` and `grouped_feeding()` implementations. All four access layouts use the same growth, payment and loss calculation. The independent R evaluator constructs route withdrawals directly and uses the package's R feeding equations. Fixed-state checks include a second state, an empty stock, an absent fungus where present, and a food-web live mask. [Native probe](probe.cpp) · [R driver and independent equations](study.R)
 - Each workload fixes the community and coefficients across candidates. Warmed batches rotate through four states. Seven randomised matched blocks measure microseconds per derivative, the feeding-only portion and fresh native preparation. Five randomised solver blocks time both first preparation plus solve and reuse. Numerical comparisons occur outside the timer. Per-seed intervals use paired log time ratios and Student's `t`. The raw files retain all timings, including slow blocks. [Summary script](summarise.R) · [Primary workloads](macos-arm64/workloads.tsv) · [Feeding workloads](macos-arm64/feeding/workloads.tsv)
-- First preparation starts from resolved numeric R inputs. Solves call a direct native deSolve RHS over seven times from 0 to 0.6, with `rtol=1e-9` and `atol=1e-11`. The study covers LSODAR up to 1,056 states and RADAU up to 272. The largest rate-only case has 1,664 states. Public recipe resolution, extinction roots, restarts, solution assembly and final-topology reporting belong to the installed-package benchmark in the plan. The memory figures count owned access buffers and indices, excluding R inputs, solver workspaces and allocator overhead. [Native integration acceptance](../../porting/mycorrhizal-intake.md#native-integration-and-acceptance)
-- Measurements used an Apple M2 Pro with 32 GB, Apple clang 21 at `-O2`, single-threaded Eigen, R 4.5.3, RcppEigen 0.3.4.0.2 and deSolve 1.42. Portable acceptance will repeat the representative comparisons on macOS, Linux and Windows. [Environment](macos-arm64/environment.tsv) · [Eigen sparse storage](https://libeigen.gitlab.io/eigen/docs-3.4/group__TutorialSparse.html)
+- First preparation starts from resolved numeric R inputs. Solves call a direct native deSolve RHS over seven times from 0 to 0.6, with `rtol=1e-9` and `atol=1e-11`. The study covers LSODAR up to 1,056 states and RADAU up to 272. The largest rate-only case has 1,664 states. Public recipe resolution, extinction roots, restarts, solution assembly and final-topology reporting are timed in the installed-package study above. The memory figures count owned access buffers and indices, excluding R inputs, solver workspaces and allocator overhead. [Native integration acceptance](../../porting/mycorrhizal-intake.md#native-integration-and-acceptance)
+- Measurements used an Apple M2 Pro with 32 GB, Apple clang 21 at `-O2`, single-threaded Eigen, R 4.5.3, RcppEigen 0.3.4.0.2 and deSolve 1.42. The hosted release study repeated the representative comparisons on macOS, Linux and Windows. [Environment](macos-arm64/environment.tsv) · [Eigen sparse storage](https://libeigen.gitlab.io/eigen/docs-3.4/group__TutorialSparse.html)
 
 From the repository root, run the commands below with a fresh output directory. Append `smoke` to the first command to run three workloads and the hand cases.
 

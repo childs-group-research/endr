@@ -1,0 +1,6 @@
+platform	r_channel	r_version	arch	tests_passed	failures	warnings	skips	check_status	commit	job_id
+ubuntu	oldrel-1	4.5.3 (2026-03-11)	x86_64-pc-linux-gnu	23520	0	0	0	OK	845e1f51b906f396d550f85e53432793ceaa564e	146127424571
+ubuntu	devel	R-devel (2026-12-05 r91033)	x86_64-pc-linux-gnu	23520	0	0	0	OK	845e1f51b906f396d550f85e53432793ceaa564e	146127424779
+macos	release	4.6.2 (2026-10-29)	aarch64-apple-darwin23	23520	0	0	0	OK	845e1f51b906f396d550f85e53432793ceaa564e	146127424796
+ubuntu	release	4.6.2 (2026-10-29)	x86_64-pc-linux-gnu	23520	0	0	0	OK	845e1f51b906f396d550f85e53432793ceaa564e	146127424798
+windows	release	4.6.2 (2026-10-29 ucrt)	x86_64-w64-mingw32	23520	0	0	0	OK	845e1f51b906f396d550f85e53432793ceaa564e	146127424896

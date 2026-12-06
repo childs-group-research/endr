@@ -145,6 +145,8 @@ Host selectivity is an optional variant. The host discounts each partner's reque
 
 **Backend scope, 6 December 2026.** Baseline and selective mycorrhizal simulations require a compiled backend, including communities with consumers. The implementation plan retains the R equations as a reference and extends the package's single-threaded Eigen/deSolve path. The proposed access and feeding choices come from local measurements. Final crossover rules depend on installed-package and cross-platform timings. [Study](../benchmarks/mycorrhizal/README.md) · [Backend plan](mycorrhizal-intake.md#native-plan-and-access-layouts)
 
+The installed Windows, Linux and macOS measurements supported retaining the local selection rules. Small systems use packed routes, repeated access profiles can share storage, and other systems switch from sparse to dense at 19% occupancy. Consumer feeding is selected independently. The per-seed intervals leave open whether the automatic choice is within 5% of the fastest native alternative on every workload. [Cutoffs and locally tested sizes](../benchmarks/mycorrhizal/README.md#installed-package-on-macos) · [Release measurements](../benchmarks/mycorrhizal/README.md#hosted-release-checks-on-6-december-2026)
+
 ## Decisions still open
 
 The [porting map](porting-map.tsv) tracks any new questions under `needs-decision`. Record each accepted decision here with its effect on results and its regression test.
