@@ -51,14 +51,7 @@ jobs:
 
       - name: Measure the installed mycorrhizal model
         if: github.head_ref == 'mycorrhizal' && matrix.config.r == 'release'
-        shell: bash
-        run: |
-          Rscript --vanilla -e '
-            checked <- normalizePath("check/endr.Rcheck", mustWork = TRUE)
-            .libPaths(c(checked, .libPaths()))
-            stopifnot(identical(normalizePath(find.package("endr")), normalizePath(file.path(checked, "endr"))))
-            source("dev/benchmarks/mycorrhizal/package.R")
-          ' platform-evidence hosted
+        run: Rscript --vanilla dev/benchmarks/mycorrhizal/package.R platform-evidence hosted check/endr.Rcheck
 
       - name: Save mycorrhizal release measurements
         if: success() && github.head_ref == 'mycorrhizal' && matrix.config.r == 'release'

@@ -1,13 +1,20 @@
-# Rscript --vanilla dev/benchmarks/mycorrhizal/package.R OUTPUT [smoke|hosted]
+# Rscript --vanilla dev/benchmarks/mycorrhizal/package.R OUTPUT [smoke|hosted] [LIBRARY]
 # Use an installed endr. Native layout overrides and the R-only reference are private to this process.
-library(endr)
 args <- commandArgs(TRUE)
-stopifnot(length(args) %in% 1:2)
+stopifnot(length(args) %in% 1:3)
+if (length(args) == 3L) {
+  checked <- normalizePath(args[3L], mustWork = TRUE)
+  .libPaths(c(checked, .libPaths()))
+  library(endr, lib.loc = checked)
+} else {
+  library(endr)
+}
 out <- args[1]
-suite <- if (length(args) == 1) "full" else match.arg(args[2], c("smoke", "hosted"))
+suite <- if (length(args) == 1L) "full" else match.arg(args[2L], c("smoke", "hosted"))
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 ns <- asNamespace("endr")
 stopifnot(file.exists(system.file("Meta", "package.rds", package = "endr")))
+message("Benchmarking installed endr ", packageVersion("endr"), " with ", R.version.string)
 clock <- function() as.numeric(Sys.time())
 save_table <- function(x, name) {
   con <- gzfile(file.path(out, paste0(name, ".tsv.gz")), "wt")
